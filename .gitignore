@@ -1,4 +1,6 @@
 __pycache__/
 *.py[cod]
 *.ko
+boot-*.img
+Image-*
 logs/
