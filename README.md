@@ -3,6 +3,17 @@
 Independent ABK external module that expands the Android restricted vendor hook
 array from two callbacks to three.
 
+## Project status
+
+This workspace also contains the OnePlus/ColorOS UX scheduler source snapshot
+used for local integration and testing.
+
+- [ColorOS / OnePlus UX 调度移植状态](docs/ColorOS-UX调度移植状态.md)
+- `Sailboat_kernel_5.15/` contains the kernel module source snapshot.
+
+The status document lists verified SchedAssist and Binder behavior, original
+ColorOS integration results, and unimplemented interfaces such as FrameBoost.
+
 The patch changes only:
 
 ```c
