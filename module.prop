@@ -1,0 +1,10 @@
+id=abk_rvh_slots
+name=ABK RVH Slots
+version=1.0.0
+versionCode=10000
+priority=50
+description=Expand Android restricted vendor hook callback slots from 2 to 3
+abkSchema=1
+abkType=feature
+abkKernels=5.15
+abkTargets=gki,custom_source

@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "steps": [
+    {
+      "op": "replace",
+      "path": "common/kernel/tracepoint.c",
+      "old": "#define ANDROID_RVH_NR_PROBES_MAX\t2\n",
+      "new": "/* abk_rvh_slots: allow three Android RVH callbacks per tracepoint */\n#define ANDROID_RVH_NR_PROBES_MAX\t3\n"
+    }
+  ]
+}
