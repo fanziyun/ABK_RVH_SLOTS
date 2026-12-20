@@ -1,0 +1,4 @@
+LINUXINCLUDE += -I$(srctree)/
+
+obj-$(CONFIG_OPLUS_FEATURE_SCHED_ASSIST) += sched_assist/
+obj-$(CONFIG_OPLUS_BINDER_STRATEGY) += ipc/

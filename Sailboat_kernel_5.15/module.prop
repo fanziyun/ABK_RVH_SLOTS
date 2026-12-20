@@ -1,0 +1,10 @@
+id=abk_5_15_backport
+name=ABK 5.15 LTS Backport
+version=0.89.0
+versionCode=8900
+priority=50
+description=上游特性回移。
+abkSchema=1
+abkType=feature
+abkKernels=5.15
+abkTargets=gki,custom_source

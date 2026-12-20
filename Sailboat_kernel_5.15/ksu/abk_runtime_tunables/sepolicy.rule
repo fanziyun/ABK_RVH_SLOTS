@@ -1,0 +1,4 @@
+# 内核域规则：zram writeback 的 loop worker 以 u:r:kernel:s0 读写后备文件。
+
+allow kernel zram_data_file file { read write }
+allow kernel extm_data_file file { read write }

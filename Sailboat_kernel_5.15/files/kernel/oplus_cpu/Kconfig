@@ -1,0 +1,11 @@
+config OPLUS_SYSTEM_KERNEL_QCOM
+	bool "Enable Qualcomm-specific OPlus scheduler hooks"
+	default n
+
+config OPLUS_FEATURE_SCHED_ASSIST
+	tristate "OnePlus UX scheduler assistance"
+	default n
+
+config OPLUS_BINDER_STRATEGY
+	tristate "OnePlus binder UX strategy"
+	default n
