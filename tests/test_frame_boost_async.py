@@ -71,6 +71,17 @@ class FrameBoostAsyncTest(unittest.TestCase):
         ):
             self.assertIn(f"OFB_ASYNC_IOC_{command.removeprefix('OFB_ASYNC_')}", header)
 
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn(
+            "_IOC(_IOC_READ | _IOC_WRITE, OFB_ASYNC_MAGIC",
+            source,
+        )
+        self.assertIn(
+            "static_assert(sizeof(struct ofb_async_msg) == OFB_ASYNC_MSG_SIZE)",
+            source,
+        )
+        self.assertNotIn("static_assert(OFB_ASYNC_IOC_", source)
+
     def test_original_proc_path_and_all_commands_are_implemented(self) -> None:
         source = SOURCE.read_text(encoding="utf-8")
         self.assertRegex(source, r'#define OFB_ASYNC_PROC_DIR\s+"oplus_frame_boost_async"')

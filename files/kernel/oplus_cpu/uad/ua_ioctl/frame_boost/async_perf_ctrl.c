@@ -37,14 +37,21 @@ enum ofb_async_scene_bit {
 };
 
 static_assert(sizeof(struct ofb_async_msg) == OFB_ASYNC_MSG_SIZE);
-static_assert(OFB_ASYNC_IOC_ENQUEUE == 0xc030fb01);
-static_assert(OFB_ASYNC_IOC_DEQUEUE == 0xc030fb02);
-static_assert(OFB_ASYNC_IOC_FOCUS_CHANGE == 0xc030fb03);
-static_assert(OFB_ASYNC_IOC_ACTIVITY_CHANGE == 0xc030fb04);
-static_assert(OFB_ASYNC_IOC_COLD_LAUNCH == 0xc030fb05);
-static_assert(OFB_ASYNC_IOC_LAUNCH == 0xc030fb06);
-static_assert(OFB_ASYNC_IOC_FLING == 0xc030fb07);
-static_assert(OFB_ASYNC_IOC_APPLET == 0xc030fb08);
+
+#define OFB_ASYNC_STATIC_IOC(nr)					\
+	_IOC(_IOC_READ | _IOC_WRITE, OFB_ASYNC_MAGIC, (nr),		\
+	     OFB_ASYNC_MSG_SIZE)
+
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_ENQUEUE) == 0xc030fb01);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_DEQUEUE) == 0xc030fb02);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_FOCUS_CHANGE) == 0xc030fb03);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_ACTIVITY_CHANGE) == 0xc030fb04);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_COLD_LAUNCH) == 0xc030fb05);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_LAUNCH) == 0xc030fb06);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_FLING) == 0xc030fb07);
+static_assert(OFB_ASYNC_STATIC_IOC(OFB_ASYNC_APPLET) == 0xc030fb08);
+
+#undef OFB_ASYNC_STATIC_IOC
 
 extern struct mutex ofb_group_setup_lock;
 
