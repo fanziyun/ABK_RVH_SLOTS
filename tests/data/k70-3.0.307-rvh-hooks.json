@@ -1,0 +1,173 @@
+{
+  "hooks": {
+    "android_rvh_account_irq_end": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_account_irq_start": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_after_dequeue_task": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_after_enqueue_task": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_audio_usb_offload_disconnect": [
+      "snd-usb-audio-qmi.ko"
+    ],
+    "android_rvh_build_perf_domains": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_can_migrate_task": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_check_preempt_tick": [
+      "metis.ko"
+    ],
+    "android_rvh_check_preempt_wakeup": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_cpu_cgroup_attach": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_cpu_cgroup_online": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_cpufreq_transition": [
+      "migt.ko"
+    ],
+    "android_rvh_cpuset_fork": [
+      "metis.ko"
+    ],
+    "android_rvh_dequeue_entity": [
+      "metis.ko"
+    ],
+    "android_rvh_do_ptrauth_fault": [
+      "qcom_cpu_vendor_hooks.ko"
+    ],
+    "android_rvh_do_sched_yield": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_do_undefinstr": [
+      "qcom_cpu_vendor_hooks.ko"
+    ],
+    "android_rvh_enqueue_entity": [
+      "metis.ko"
+    ],
+    "android_rvh_enqueue_task": [
+      "metis.ko"
+    ],
+    "android_rvh_find_busiest_queue": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_find_lowest_rq": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_flush_task": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_get_nohz_timer_target": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_iommu_setup_dma_ops": [
+      "qcom_iommu_util.ko"
+    ],
+    "android_rvh_is_cpu_allowed": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_new_task_stats": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_replace_next_task_fair": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_rto_next_cpu": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_cpu_dying": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_cpu_starting": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_exec": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_fork_init": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_getaffinity": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_newidle_balance": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_nohz_balancer_kick": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_sched_setaffinity": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_schedule": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_select_task_rq_fair": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_select_task_rq_rt": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_set_balance_anon_file_reclaim": [
+      "mem-hooks.ko"
+    ],
+    "android_rvh_set_cpus_allowed_by_task": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_set_cpus_allowed_comm": [
+      "metis.ko"
+    ],
+    "android_rvh_set_gfp_zone_flags": [
+      "mem-hooks.ko"
+    ],
+    "android_rvh_set_readahead_gfp_mask": [
+      "mem-hooks.ko"
+    ],
+    "android_rvh_set_skip_swapcache_flags": [
+      "mem-hooks.ko"
+    ],
+    "android_rvh_set_task_cpu": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_show_max_freq": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_tick_entry": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_try_to_wake_up": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_ttwu_cond": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_ufs_reprogram_all_keys": [
+      "ufs_qcom.ko"
+    ],
+    "android_rvh_update_cpu_capacity": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_update_cpus_allowed": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_update_misfit_status": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_update_thermal_stats": [
+      "sched-walt.ko"
+    ],
+    "android_rvh_wake_up_new_task": [
+      "sched-walt.ko"
+    ]
+  },
+  "source": "Redmi K70 HyperOS 3.0.307 (kernel 5.15.78) vendor_boot + vendor_dlkm + system_dlkm modules, 626 .ko scanned"
+}

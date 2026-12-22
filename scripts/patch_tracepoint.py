@@ -10,7 +10,7 @@ from pathlib import Path
 
 OLD = "#define ANDROID_RVH_NR_PROBES_MAX\t2\n"
 NEW = (
-    "/* abk_rvh_slots: allow three Android RVH callbacks per tracepoint */\n"
+    "/* oplus_ux_scheduler: allow three Android RVH callbacks per tracepoint */\n"
     "#define ANDROID_RVH_NR_PROBES_MAX\t3\n"
 )
 DEFINE_RE = re.compile(r"^#define ANDROID_RVH_NR_PROBES_MAX\s+(\d+)\s*$", re.MULTILINE)
@@ -36,7 +36,7 @@ def patch(path: Path) -> bool:
     if missing:
         raise ValueError(f"{path}: RVH allocator implementation is missing: {missing}")
 
-    path.write_text(text.replace(OLD, NEW, 1), encoding="utf-8")
+    path.write_text(text.replace(OLD, NEW, 1), encoding="utf-8", newline="\n")
     return True
 
 

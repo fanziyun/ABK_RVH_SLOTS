@@ -1,52 +1,49 @@
-# ABK RVH Slots
+# OPlus UX Scheduler and FrameBoost
 
-Independent ABK external module that expands the Android restricted vendor hook
-array from two callbacks to three.
+Independent ABK external module for Redmi K70 (SM8550), targeting the current 5.15.227 kernel line.
 
-## Project status
+This module integrates OPlus scheduler source payloads into the ABK kernel tree.
 
-This workspace also contains the OnePlus/ColorOS UX scheduler source snapshot
-used for local integration and testing.
+- Redmi K70 UX scheduler migration status: docs/ColorOS-UX调度移植状态.md
+- RVH slot and K70 vendor occupancy audit: docs/RVH槽位与vendor占用审计.md
+- SchedAssist OEM data conflict and slot migration: docs/SchedAssist-OEM-data冲突与槽位迁移.md
 
-- [ColorOS / OnePlus UX 调度移植状态](docs/ColorOS-UX调度移植状态.md)
-- `Sailboat_kernel_5.15/` contains the kernel module source snapshot.
+The payload includes OnePlusOSS SM8550 Android 16 SchedAssist, FrameBoost V1/multi-RTG, UAD ioctl, boost suite (binder_strategy, task_overload, task_sched, eas_opt, qos_sched, cpufreq_uag and its cpufreq_health provider) and a WALT backend rebuilt from MiCode vermeer open source with FrameBoost/SchedAssist hooks. It is independent of the previously imported kernel module.
 
-The status document lists verified SchedAssist and Binder behavior, original
-ColorOS integration results, and unimplemented interfaces such as FrameBoost.
+On Redmi K70, `mi_schedule.ko` owns `task_struct->android_oem_data1[0..1]`. The port therefore stores the SchedAssist task object in slot 5 instead of the OnePlus slot 0.
 
-The patch changes only:
+The module patches and adds:
 
-```c
-kernel/tracepoint.c:
-#define ANDROID_RVH_NR_PROBES_MAX 3
-```
+- kernel/tracepoint.c: Android RVH callback capacity changes from 2 to 3.
+- kernel/oplus_cpu/: SchedAssist, FrameBoost and UAD source payloads.
+- kernel/sched/walt/: vermeer WALT source with FrameBoost/SchedAssist hooks and walt_compat ABI layer.
 
-The existing allocator already uses `ANDROID_RVH_NR_PROBES_MAX + 1`, so the
-extra slot only adds one zero-initialized sentinel entry.
+The additional callback slot supports scheduler hook sharing. On the Redmi K70 3.0.307 vendor baseline the scanned maximum RVH occupancy is 2 in both WALT scenarios, so 2→3 is a safety margin rather than a hard requirement; it is kept to match the currently flashed ABK 5.15.227 kernel (run 50582133912 built with the old abk_rvh_slots step). See docs/RVH槽位与vendor占用审计.md (re-scan live 5.15.227 vendor modules to confirm).
 
-The relevant Android 13 / 5.15 tracepoints accept three callbacks after this
-change:
+Integration stages: after_patch and before_build.
 
-- `android_rvh_enqueue_task`: metis, vendor WALT, SchedAssist
-- `android_rvh_wake_up_new_task`: metis, vendor WALT, SchedAssist
+Census of Android vendor hook consumers (evaluates #if guards):
 
-## Integration
+    python tools/hook_census.py --limit 3
+    python tools/hook_census.py --limit 3 --kernel-config /path/to/config.gz --hooks /path/to/kheaders.tar.xz
 
-Add this repository to ABK as a custom external module. The declarative
-`patchpack.json` supports the current NyaSU SDK path, while `setup.sh` provides
-the same idempotent patch for legacy ABK builds.
+Combine the payload census with vendor module hook ownership scanned from .ko files:
 
-Supported stages:
+    python tools/vendor_hook_owners.py /path/to/modules --out research/vendor-hooks.json
+    python tools/hook_census.py --vendor-hooks research/vendor-hooks.json --exclude-vendor-module sched-walt.ko
+    python tools/hook_census.py --vendor-hooks research/vendor-hooks.json --skip-component WALT
 
-- `after_patch`
-- `before_build`
+Checks:
 
-## Verification
+    python -m unittest tests.test_patch_tracepoint tests.test_ux_scheduler
+    python -m unittest tests.test_hook_census tests.test_vendor_hook_owners tests.test_oem_data_slots
+    python -m py_compile scripts/*.py tools/*.py tests/*.py
 
-```bash
-python3 -m py_compile scripts/patch_tracepoint.py tests/test_patch_tracepoint.py
-python3 -m unittest discover -s tests -v
-```
+After the module is loaded before `zygote/system_server`, collect read-only
+ColorOS caller evidence with:
 
-On a patched kernel, verify that `kernel/tracepoint.c` contains value `3` and
-that a build log shows `ANDROID_RVH_NR_PROBES_MAX` expanded before compilation.
+    python tools/adb_coloros_frame_boost_probe.py --root --package com.oplus.launcher
+
+The probe only reads procfs/sysfs, process fd tables, mappings, `/proc/modules`
+and bounded dmesg/logcat excerpts. It does not write scheduler nodes, issue
+ioctls, load modules or simulate a boost.

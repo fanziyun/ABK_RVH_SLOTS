@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+menu "OPlus UX scheduler"
+
+config OPLUS_SYSTEM_KERNEL_QCOM
+	bool "Qualcomm scheduler compatibility"
+	default y
+
+config OPLUS_FEATURE_PERFORMANCE_SCHED
+	bool "OPlus performance scheduler base"
+	default y
+
+config OPLUS_FEATURE_SCHED_ASSIST
+	tristate "OPlus SchedAssist"
+	default n
+
+config OPLUS_FEATURE_SCHED_DDL
+	bool "OPlus scheduler deadline helpers"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default y
+
+config OPLUS_SCHED_GROUP_OPT
+	bool "OPlus scheduler group helpers"
+	depends on OPLUS_FEATURE_SCHED_ASSIST && FAIR_GROUP_SCHED
+	default y
+
+config OPLUS_FEATURE_LOADBALANCE
+	bool "OPlus scheduler load balance"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_FEATURE_PIPELINE
+	bool "OPlus scheduler pipeline"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_CPU_AUDIO_PERF
+	tristate "OPlus audio scheduler boost"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_FEATURE_FRAME_BOOST
+	tristate "OPlus FrameBoost"
+	depends on OPLUS_FEATURE_PERFORMANCE_SCHED && OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_FEATURE_MULTI_FBG
+	tristate "OPlus multi FrameBoost groups"
+	depends on OPLUS_FEATURE_FRAME_BOOST
+	default n
+
+config OPLUS_FEATURE_OCH
+	tristate "OPlus CPU frequency health and voltage provider"
+	depends on CPU_FREQ
+	default n
+
+config OPLUS_FEATURE_CPU_JANKINFO
+	tristate "OPlus scheduler jank information"
+	depends on OPLUS_FEATURE_PERFORMANCE_SCHED
+	default n
+
+config OPLUS_PERF_SCHEDINFO
+	tristate "OPlus performance scheduler information"
+	depends on OPLUS_FEATURE_CPU_JANKINFO
+	default n
+
+config OPLUS_FEATURE_SCHED_SPREAD
+	bool "OPlus scheduler spread"
+	depends on OPLUS_FEATURE_SCHED_ASSIST && CGROUP_SCHED
+	default n
+
+config OPLUS_FEATURE_TASK_LOAD
+	tristate "OPlus task load information"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_FEATURE_TASK_SCHED
+	tristate "OPlus task sched information"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config OPLUS_FEATURE_SF_SLIDE_BOOST
+	bool "OPlus SurfaceFlinger slide boost"
+	depends on OPLUS_FEATURE_FRAME_BOOST
+	default n
+
+config OPLUS_ADD_CORE_CTRL_MASK
+	bool "OPlus WALT core control mask"
+	default n
+
+config OPLUS_FEATURE_INPUT_BOOST
+	bool "OPlus input boost"
+	default n
+
+config OPLUS_FEATURE_BAN_APP_SET_AFFINITY
+	bool "OPlus affinity restriction"
+	default n
+
+config OPLUS_LOCKING_STRATEGY
+	bool "OPlus locking strategy"
+	default n
+
+config LOCKING_PROTECT
+	bool "OPlus locking protect"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+config PCPU_RWSEM_LOCKING_PROTECT
+	bool "OPlus percpu rwsem locking protect"
+	depends on LOCKING_PROTECT
+	default n
+
+config OPLUS_CAMERA_UX
+	bool "OPlus camera UX"
+	default n
+
+config OPLUS_FEATURE_AUDIO_OPT
+	tristate "OPlus audio optimization"
+	default n
+
+config OPLUS_FEATURE_SKIP_CAMERA_UX
+	tristate "OPlus camera UX skip"
+	default n
+
+config OPLUS_FEATURE_QOS_SCHED
+	tristate "OPlus QoS scheduler"
+	default n
+
+config OPLUS_FEATURE_EAS_OPT
+	tristate "OPlus EAS optimization"
+	default n
+
+config OPLUS_FEATURE_FAKE_CAP
+	tristate "OPlus fake capacity"
+	depends on OPLUS_FEATURE_EAS_OPT
+	default n
+
+config OPLUS_CPUFREQ_IOWAIT_PROTECT
+	tristate "OPlus cpufreq iowait protect"
+	depends on OPLUS_FEATURE_EAS_OPT
+	default n
+
+config OPLUS_CPU_SKIP_ROTATION
+	bool "OPlus rotation CPU skip"
+	depends on OPLUS_FEATURE_SCHED_ASSIST
+	default n
+
+source "kernel/oplus_cpu/uad/Kconfig"
+source "kernel/oplus_cpu/ipc/Kconfig"
+source "kernel/oplus_cpu/oplus_overload/Kconfig"
+
+endmenu

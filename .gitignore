@@ -4,3 +4,4 @@ __pycache__/
 boot-*.img
 Image-*
 logs/
+research/

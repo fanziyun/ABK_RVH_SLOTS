@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
 abk_log() {
-  printf '[ABK RVH Slots] %s\n' "$*"
+  printf '[OPlus UX Scheduler] %s\n' "$*"
 }
 
 abk_die() {
-  printf '[ABK RVH Slots][error] %s\n' "$*" >&2
+  printf '[OPlus UX Scheduler][error] %s\n' "$*" >&2
   exit 1
 }
 

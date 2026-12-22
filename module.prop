@@ -1,9 +1,9 @@
-id=abk_rvh_slots
-name=ABK RVH Slots
-version=1.0.0
-versionCode=10000
+id=oplus_ux_scheduler
+name=OPlus UX Scheduler and FrameBoost
+version=0.4.0
+versionCode=400
 priority=50
-description=Expand Android restricted vendor hook callback slots from 2 to 3
+description=Port OPlus SchedAssist, WALT, FrameBoost and UAG boost providers to Redmi K70 SM8550 kernels
 abkSchema=1
 abkType=feature
 abkKernels=5.15

@@ -46,7 +46,7 @@ class PatchTracepointTest(unittest.TestCase):
             self.assertEqual(first.returncode, 0, first.stderr)
             patched = path.read_text(encoding="utf-8")
             self.assertIn("#define ANDROID_RVH_NR_PROBES_MAX\t3", patched)
-            self.assertIn("abk_rvh_slots", patched)
+            self.assertIn("oplus_ux_scheduler", patched)
 
             second = self.run_patch(path)
             self.assertEqual(second.returncode, 0, second.stderr)

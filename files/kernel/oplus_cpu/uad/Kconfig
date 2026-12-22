@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config OPLUS_CPU_FREQ_GOV_UAG
+	tristate "OPlus UAG cpufreq governor"
+	depends on CPU_FREQ && SMP
+	default n
+
+config UAG_NONLINEAR_FREQ_CTL
+	bool "Non-linear frequency control for UAG"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config OPLUS_UAG_USE_TL
+	bool "Use target loads in UAG governor"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config OPLUS_UAG_AMU_AWARE
+	bool "Consider AMU info for cpufreq decision"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config OPLUS_MULTI_LV_TL
+	bool "Multi-level target loads for UAG"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config OPLUS_FEATURE_TOUCH_BOOST
+	bool "OPlus touch boost"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config OPLUS_UAG_SOFT_LIMIT
+	bool "Soft frequency limit in UAG governor"
+	depends on OPLUS_CPU_FREQ_GOV_UAG
+	default n
+
+config UA_KERNEL_CPU_IOCTL
+	tristate "OPlus userspace CPU ioctl"
+	depends on OPLUS_FEATURE_FRAME_BOOST
+	default n
