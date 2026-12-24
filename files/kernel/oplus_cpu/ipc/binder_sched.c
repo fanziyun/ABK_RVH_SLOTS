@@ -13,6 +13,8 @@
 #include <trace/hooks/binder.h>
 #include <linux/random.h>
 #include <linux/of.h>
+#include <linux/hashtable.h>
+#include <linux/spinlock.h>
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 #include <kernel/oplus_cpu/sched/sched_assist/sa_common.h>
@@ -31,7 +33,9 @@ unsigned int g_bd_opt_enable;
 unsigned long *g_free_ref = NULL;
 unsigned int g_ref_enable = 1;
 #endif
-struct kmem_cache *oplus_binder_struct_cachep = NULL;
+static struct kmem_cache *oplus_binder_struct_cachep;
+static DEFINE_HASHTABLE(oplus_binder_struct_table, 8);
+static DEFINE_SPINLOCK(oplus_binder_struct_lock);
 unsigned int g_sched_enable = 1;
 EXPORT_SYMBOL(g_sched_enable);
 unsigned long long g_sched_debug = 0;
@@ -117,18 +121,14 @@ void parse_dts_switch(void)
 
 static inline struct oplus_binder_struct *alloc_oplus_binder_struct(void)
 {
-	if (!oplus_binder_struct_cachep) {
+	if (!oplus_binder_struct_cachep)
 		return NULL;
-	} else {
-		return kmem_cache_alloc(oplus_binder_struct_cachep, GFP_ATOMIC);
-	}
+	return kmem_cache_alloc(oplus_binder_struct_cachep, GFP_ATOMIC);
 }
 
 static inline void free_oplus_binder_struct(struct oplus_binder_struct *obs)
 {
-	if ((unsigned long long)obs == OBS_NOT_ASYNC_UX_VALUE) {
-		obs = NULL;
-	} else if (!oplus_binder_struct_cachep || IS_ERR_OR_NULL(obs)) {
+	if (!oplus_binder_struct_cachep || IS_ERR_OR_NULL(obs)) {
 		return;
 	} else {
 		memset(obs, 0, sizeof(struct oplus_binder_struct));
@@ -138,7 +138,7 @@ static inline void free_oplus_binder_struct(struct oplus_binder_struct *obs)
 
 static inline int is_obs_valid(struct oplus_binder_struct *obs)
 {
-	if ((unsigned long long)obs == OBS_NOT_ASYNC_UX_VALUE)
+	if (!IS_ERR_OR_NULL(obs) && obs->not_async_ux)
 		return OBS_NOT_ASYNC_UX;
 	else if (IS_ERR_OR_NULL(obs))
 		return OBS_INVALID;
@@ -148,36 +148,43 @@ static inline int is_obs_valid(struct oplus_binder_struct *obs)
 
 struct oplus_binder_struct *get_oplus_binder_struct(struct binder_transaction *t, bool alloc)
 {
-	struct oplus_binder_struct *obs = NULL;
+	struct oplus_binder_struct *obs;
+	struct oplus_binder_struct *new_obs = NULL;
+	unsigned long flags;
 
 	if (IS_ERR_OR_NULL(t)) {
 		return NULL;
 	}
 
-	obs = (struct oplus_binder_struct *)(t->android_vendor_data1);
-	if (!alloc) {
-		trace_binder_get_obs(t, obs, alloc, "no alloc");
-		return obs;
+	if (alloc)
+		new_obs = alloc_oplus_binder_struct();
+
+	spin_lock_irqsave(&oplus_binder_struct_lock, flags);
+	hash_for_each_possible(oplus_binder_struct_table, obs, node, (unsigned long)t) {
+		if (obs->transaction == t) {
+			spin_unlock_irqrestore(&oplus_binder_struct_lock, flags);
+			free_oplus_binder_struct(new_obs);
+			trace_binder_get_obs(t, obs, alloc, "existing");
+			return obs;
+		}
 	}
-	trace_binder_get_obs(t, obs, alloc, "before alloc");
-	if (is_obs_valid(obs) == OBS_VALID) {
-		return obs;
-	} else if (alloc) {
-		obs = alloc_oplus_binder_struct();
-		t->android_vendor_data1 = (unsigned long long)obs;
-		trace_binder_get_obs(t, obs, alloc, "after alloc");
-		return obs;
-	} else {
-		return NULL;
+	if (new_obs) {
+		new_obs->transaction = t;
+		hash_add(oplus_binder_struct_table, &new_obs->node, (unsigned long)t);
 	}
+	spin_unlock_irqrestore(&oplus_binder_struct_lock, flags);
+	trace_binder_get_obs(t, new_obs, alloc, alloc ? "after alloc" : "no alloc");
+	return new_obs;
 }
 
 static void set_obs_not_async_ux(struct binder_transaction *t, struct oplus_binder_struct *obs)
 {
-	obs = (struct oplus_binder_struct *)OBS_NOT_ASYNC_UX_VALUE;
-	if (!IS_ERR_OR_NULL(t)) {
-		t->android_vendor_data1 = (unsigned long long)obs;
-	}
+	if (IS_ERR_OR_NULL(t))
+		return;
+	if (IS_ERR_OR_NULL(obs))
+		obs = get_oplus_binder_struct(t, true);
+	if (!IS_ERR_OR_NULL(obs))
+		obs->not_async_ux = true;
 }
 
 static inline bool binder_is_sync_mode(u32 flags)
@@ -641,7 +648,7 @@ static inline void async_binder_set_inherit_ux(struct task_struct *thread_task,
 	}
 
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) == OBS_VALID && obs->sf_async_ux) {
+	if (obs && is_obs_valid(obs) == OBS_VALID && obs->sf_async_ux) {
 		sf_async_ux = true;
 		ux_value = get_group_leader_ux_prio_value(thread_task, true);
 	} else {
@@ -892,13 +899,13 @@ static void android_vh_alloc_oem_binder_struct_handler(void *unused,
 	}
 
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) == OBS_NOT_ASYNC_UX) {
+	if (obs && is_obs_valid(obs) == OBS_NOT_ASYNC_UX) {
 		trace_binder_ux_enable(current, async_ux_enable, t,
 			obs, "tr NOT_ASYNC_UX");
 		return;
 	}
 
-	if (is_obs_valid(obs) == OBS_VALID && obs->async_ux_enable) {
+	if (obs && is_obs_valid(obs) == OBS_VALID && obs->async_ux_enable) {
 		trace_binder_ux_enable(current, obs->async_ux_enable, t,
 			obs, "tr async_ux has enable");
 		return;
@@ -922,7 +929,7 @@ static void android_vh_alloc_oem_binder_struct_handler(void *unused,
 	test_debug = async_ux_test_debug();
 	if (async_ux_enable || test_debug) {
 		obs = get_oplus_binder_struct(t, true);
-		if (is_obs_valid(obs) == OBS_VALID) {
+		if (obs && is_obs_valid(obs) == OBS_VALID) {
 			obs->async_ux_enable = async_ux_enable ? async_ux_enable : test_debug;
 			obs->sf_async_ux = sf_async_ux;
 			trace_binder_ux_enable(current, obs->async_ux_enable, t,
@@ -981,7 +988,7 @@ static void async_mode_unset_ux(struct binder_transaction *t,
 		return;
 	}
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) != OBS_VALID) {
+	if (!obs || is_obs_valid(obs) != OBS_VALID) {
 		trace_binder_ux_task(0, INVALID_VALUE, INVALID_VALUE, NULL, INVALID_VALUE,
 			t, obs, "async_ux obs invalid");
 		return;
@@ -1099,18 +1106,26 @@ static void android_vh_binder_buffer_release_handler(void *unused,
 
 static void android_vh_free_oplus_binder_struct_handler(void *unused, struct binder_transaction *t)
 {
-	struct oplus_binder_struct *obs = (struct oplus_binder_struct *)(t->android_vendor_data1);
+	struct oplus_binder_struct *obs;
+	unsigned long flags;
 
-	if (unlikely(!g_async_ux_enable)) {
+	if (IS_ERR_OR_NULL(t))
 		return;
-	}
+	if (binder_is_sync_mode(t->flags))
+		return;
 
-	if (binder_is_sync_mode(t->flags)) {
-		return;
+	spin_lock_irqsave(&oplus_binder_struct_lock, flags);
+	hash_for_each_possible(oplus_binder_struct_table, obs, node, (unsigned long)t) {
+		if (obs->transaction == t) {
+			hash_del(&obs->node);
+			spin_unlock_irqrestore(&oplus_binder_struct_lock, flags);
+			trace_binder_t_obs(t, obs, "free_obs");
+			free_oplus_binder_struct(obs);
+			return;
+		}
 	}
-	trace_binder_t_obs(t, obs, "free_obs");
-	free_oplus_binder_struct(obs);
-	t->android_vendor_data1 = 0;
+	spin_unlock_irqrestore(&oplus_binder_struct_lock, flags);
+	trace_binder_t_obs(t, NULL, "free_obs_not_owned");
 }
 
 static bool binder_dynamic_enqueue_work_ilocked(struct binder_work *work,
@@ -1169,7 +1184,7 @@ static bool binder_dynamic_enqueue_work_ilocked(struct binder_work *work,
 				continue;
 			}
 			obs = get_oplus_binder_struct(t, false);
-			if (is_obs_valid(obs) != OBS_VALID) {
+			if (!obs || is_obs_valid(obs) != OBS_VALID) {
 				insert = true;
 				break;
 			}
@@ -1235,7 +1250,7 @@ static void android_vh_binder_special_task_handler(void *unused, struct binder_t
 		t = container_of(w, struct binder_transaction, work);
 	}
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) != OBS_VALID) {
+	if (!obs || is_obs_valid(obs) != OBS_VALID) {
 		return;
 	}
 dynamic_enqueue:
@@ -1570,7 +1585,7 @@ static bool async_mode_check_ux(struct binder_proc *proc, struct binder_transact
 		return set_ux;
 	}
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) != OBS_VALID) {
+	if (!obs || is_obs_valid(obs) != OBS_VALID) {
 		set_ux = false;
 		trace_binder_ux_task(sync, pending_async, set_ux, ux_task, INVALID_VALUE,
 			t, obs, "async_ux obs invalid");
@@ -1664,7 +1679,7 @@ static void android_vh_binder_set_priority_handler(void *unused,
 	}
 
 	obs = get_oplus_binder_struct(t, false);
-	if (is_obs_valid(obs) != OBS_VALID) {
+	if (!obs || is_obs_valid(obs) != OBS_VALID) {
 		return;
 	}
 
@@ -2033,6 +2048,7 @@ void oplus_binder_sched_init(void)
 
 	oplus_binder_struct_cachep = kmem_cache_create("oplus_binder_struct",
 		sizeof(struct oplus_binder_struct), 0, SLAB_PANIC|SLAB_ACCOUNT, init_oplus_binder_struct);
+	hash_init(oplus_binder_struct_table);
 
 	register_binder_sched_vendor_hooks();
 }

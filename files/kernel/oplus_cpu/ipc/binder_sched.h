@@ -7,11 +7,11 @@
 #define _OPLUS_BINDER_SCHED_H_
 
 #include <linux/sched.h>
+#include <linux/hashtable.h>
 #include <uapi/linux/android/binder.h>
 
 #define SET_ASYNC_UX_ENABLE				0x45555801
 #define ASYNC_UX_ENABLE_DATA_SIZE		4
-#define OBS_NOT_ASYNC_UX_VALUE			0xfffffffffffffff1	//(unsigned long - MAX_ERRNO - ...)
 #define BINDER_UX_MAX_DEPTH				2
 
 #define CHECK_T_VENDORDATA_OCCUPIED		0xF		/* BIT(0)  | BIT(1) | BIT(2) | BIT(3) */
@@ -147,6 +147,12 @@ enum {
 };
 
 struct oplus_binder_struct {
+	struct hlist_node node;
+	struct binder_transaction *transaction;
+	bool not_async_ux;
+	struct hlist_node node;
+	struct binder_transaction *transaction;
+	bool not_async_ux;
 	int async_ux_enable;
 	bool pending_async;
 	bool async_ux_no_thread;

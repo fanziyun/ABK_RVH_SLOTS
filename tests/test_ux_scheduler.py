@@ -276,6 +276,23 @@ class UxSchedulerModuleTest(unittest.TestCase):
         self.assertEqual(configs["CONFIG_OPLUS_FEATURE_OCH"], "n")
         self.assertEqual(configs["CONFIG_SCHED_WALT"], "y")
 
+    def test_binder_async_state_owns_objects_outside_transaction_vendor_data(self) -> None:
+        source = (ROOT / "files/kernel/oplus_cpu/ipc/binder_sched.c").read_text(
+            encoding="utf-8")
+        header = (ROOT / "files/kernel/oplus_cpu/ipc/binder_sched.h").read_text(
+            encoding="utf-8")
+        free_handler = source.split(
+            "static void android_vh_free_oplus_binder_struct_handler", 1)[1].split(
+            "static bool binder_dynamic_enqueue_work_ilocked", 1)[0]
+
+        self.assertIn("DEFINE_HASHTABLE(oplus_binder_struct_table", source)
+        self.assertIn("hash_add(oplus_binder_struct_table", source)
+        self.assertIn("hash_del(&obs->node)", free_handler)
+        self.assertIn("obs->transaction == t", free_handler)
+        self.assertNotIn("t->android_vendor_data1", free_handler)
+        self.assertIn("struct hlist_node node;", header)
+        self.assertIn("bool not_async_ux;", header)
+
     def test_no_sailboat_dependency_in_root_runtime_files(self) -> None:
         for relative in ("setup.sh", "scripts/apply_ux_scheduler.py", "module.conf"):
             self.assertNotIn("Sailboat_kernel_5.15", (ROOT / relative).read_text(encoding="utf-8"))
