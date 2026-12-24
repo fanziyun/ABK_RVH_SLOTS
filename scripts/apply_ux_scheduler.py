@@ -12,24 +12,19 @@ ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / "files"
 CONFIGS = {
     "CONFIG_OPLUS_SYSTEM_KERNEL_QCOM": "y",
-    "CONFIG_OPLUS_FEATURE_SCHED_ASSIST": "m",
-    "CONFIG_OPLUS_FEATURE_FRAME_BOOST": "m",
-    "CONFIG_OPLUS_FEATURE_MULTI_FBG": "m",
-    "CONFIG_OPLUS_CPU_AUDIO_PERF": "m",
-    "CONFIG_UA_KERNEL_CPU_IOCTL": "m",
-    "CONFIG_OPLUS_BINDER_STRATEGY": "m",
-    "CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG": "m",
-    "CONFIG_OPLUS_FEATURE_TASK_SCHED": "m",
-    "CONFIG_OPLUS_FEATURE_EAS_OPT": "m",
-    "CONFIG_OPLUS_FEATURE_QOS_SCHED": "m",
-    "CONFIG_OPLUS_CPU_FREQ_GOV_UAG": "m",
-    "CONFIG_UAG_NONLINEAR_FREQ_CTL": "y",
-    "CONFIG_OPLUS_UAG_USE_TL": "y",
-    "CONFIG_OPLUS_UAG_AMU_AWARE": "y",
-    "CONFIG_OPLUS_MULTI_LV_TL": "y",
-    "CONFIG_OPLUS_UAG_SOFT_LIMIT": "y",
-    "CONFIG_OPLUS_FEATURE_OCH": "m",
-    "CONFIG_SCHED_WALT": "m",
+    "CONFIG_OPLUS_FEATURE_SCHED_ASSIST": "y",
+    "CONFIG_OPLUS_FEATURE_FRAME_BOOST": "y",
+    "CONFIG_OPLUS_FEATURE_MULTI_FBG": "y",
+    "CONFIG_OPLUS_CPU_AUDIO_PERF": "y",
+    "CONFIG_UA_KERNEL_CPU_IOCTL": "y",
+    "CONFIG_OPLUS_BINDER_STRATEGY": "y",
+    "CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG": "n",
+    "CONFIG_OPLUS_FEATURE_TASK_SCHED": "n",
+    "CONFIG_OPLUS_FEATURE_EAS_OPT": "n",
+    "CONFIG_OPLUS_FEATURE_QOS_SCHED": "y",
+    "CONFIG_OPLUS_CPU_FREQ_GOV_UAG": "n",
+    "CONFIG_OPLUS_FEATURE_OCH": "n",
+    "CONFIG_SCHED_WALT": "y",
 }
 ASSIGN = re.compile(r"^(CONFIG_[A-Za-z0-9_]+)=.*$")
 UNSET = re.compile(r"^# (CONFIG_[A-Za-z0-9_]+) is not set$")
@@ -65,6 +60,8 @@ def plan_files(common: Path) -> list[tuple[Path, Path]]:
     plan = []
     for source in sorted(PAYLOAD.rglob("*")):
         if not source.is_file():
+            continue
+        if source.is_relative_to(PAYLOAD / "kernel/sched/walt") and source.name != "Kconfig":
             continue
         destination = common / source.relative_to(PAYLOAD)
         if destination.exists():
@@ -115,8 +112,6 @@ def apply(common: Path) -> None:
     install_files(copy_plan)
     append_once(common / "kernel/Makefile",
                 "# oplus_ux_scheduler: OPlus scheduler payload\nobj-y += oplus_cpu/")
-    append_once(common / "kernel/sched/Makefile",
-                "# oplus_ux_scheduler: WALT scheduler payload\nobj-$(CONFIG_SCHED_WALT) += walt/")
     append_once(common / "fs/proc/Makefile", "obj-y += oplus_ux_state.o")
     append_once(common / "init/Kconfig",
                 "# oplus_ux_scheduler: scheduler configuration\nsource \"kernel/oplus_cpu/Kconfig\"\nsource \"kernel/sched/walt/Kconfig\"")

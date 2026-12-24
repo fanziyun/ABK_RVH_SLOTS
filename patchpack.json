@@ -632,143 +632,8 @@
     },
     {
       "op": "copy",
-      "source": "files/kernel/sched/walt/boost.c",
-      "path": "common/kernel/sched/walt/boost.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/core_ctl.c",
-      "path": "common/kernel/sched/walt/core_ctl.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/cpufreq_walt.c",
-      "path": "common/kernel/sched/walt/cpufreq_walt.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/fixup.c",
-      "path": "common/kernel/sched/walt/fixup.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/input-boost.c",
-      "path": "common/kernel/sched/walt/input-boost.c"
-    },
-    {
-      "op": "copy",
       "source": "files/kernel/sched/walt/Kconfig",
       "path": "common/kernel/sched/walt/Kconfig"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/Makefile",
-      "path": "common/kernel/sched/walt/Makefile"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/perf_trace_counters.h",
-      "path": "common/kernel/sched/walt/perf_trace_counters.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/preemptirq_long.c",
-      "path": "common/kernel/sched/walt/preemptirq_long.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/preemptirq_long.h",
-      "path": "common/kernel/sched/walt/preemptirq_long.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/sched_avg.c",
-      "path": "common/kernel/sched/walt/sched_avg.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/sched_boost_hint.c",
-      "path": "common/kernel/sched/walt/sched_boost_hint.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/sched_boost_hint.h",
-      "path": "common/kernel/sched/walt/sched_boost_hint.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/sysctl.c",
-      "path": "common/kernel/sched/walt/sysctl.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/trace.c",
-      "path": "common/kernel/sched/walt/trace.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/trace.h",
-      "path": "common/kernel/sched/walt/trace.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt.c",
-      "path": "common/kernel/sched/walt/walt.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt.h",
-      "path": "common/kernel/sched/walt/walt.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_cfs.c",
-      "path": "common/kernel/sched/walt/walt_cfs.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_compat.c",
-      "path": "common/kernel/sched/walt/walt_compat.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_compat.h",
-      "path": "common/kernel/sched/walt/walt_compat.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_compat_versions.S",
-      "path": "common/kernel/sched/walt/walt_compat_versions.S"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_debug.c",
-      "path": "common/kernel/sched/walt/walt_debug.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_debug.h",
-      "path": "common/kernel/sched/walt/walt_debug.h"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_halt.c",
-      "path": "common/kernel/sched/walt/walt_halt.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_lb.c",
-      "path": "common/kernel/sched/walt/walt_lb.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_rt.c",
-      "path": "common/kernel/sched/walt/walt_rt.c"
-    },
-    {
-      "op": "copy",
-      "source": "files/kernel/sched/walt/walt_tp.c",
-      "path": "common/kernel/sched/walt/walt_tp.c"
     },
     {
       "op": "replace",
@@ -789,11 +654,6 @@
     },
     {
       "op": "append",
-      "path": "common/kernel/sched/Makefile",
-      "text": "# oplus_ux_scheduler: WALT scheduler payload\nobj-$(CONFIG_SCHED_WALT) += walt/"
-    },
-    {
-      "op": "append",
       "path": "common/fs/proc/Makefile",
       "text": "obj-y += oplus_ux_state.o"
     },
@@ -807,24 +667,19 @@
       "path": "common/arch/arm64/configs/gki_defconfig",
       "values": {
         "CONFIG_OPLUS_SYSTEM_KERNEL_QCOM": "y",
-        "CONFIG_OPLUS_FEATURE_SCHED_ASSIST": "m",
-        "CONFIG_OPLUS_FEATURE_FRAME_BOOST": "m",
-        "CONFIG_OPLUS_FEATURE_MULTI_FBG": "m",
-        "CONFIG_OPLUS_CPU_AUDIO_PERF": "m",
-        "CONFIG_UA_KERNEL_CPU_IOCTL": "m",
-        "CONFIG_OPLUS_BINDER_STRATEGY": "m",
-        "CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG": "m",
-        "CONFIG_OPLUS_FEATURE_TASK_SCHED": "m",
-        "CONFIG_OPLUS_FEATURE_EAS_OPT": "m",
-        "CONFIG_OPLUS_FEATURE_QOS_SCHED": "m",
-        "CONFIG_OPLUS_CPU_FREQ_GOV_UAG": "m",
-        "CONFIG_UAG_NONLINEAR_FREQ_CTL": "y",
-        "CONFIG_OPLUS_UAG_USE_TL": "y",
-        "CONFIG_OPLUS_UAG_AMU_AWARE": "y",
-        "CONFIG_OPLUS_MULTI_LV_TL": "y",
-        "CONFIG_OPLUS_UAG_SOFT_LIMIT": "y",
-        "CONFIG_OPLUS_FEATURE_OCH": "m",
-        "CONFIG_SCHED_WALT": "m"
+        "CONFIG_OPLUS_FEATURE_SCHED_ASSIST": "y",
+        "CONFIG_OPLUS_FEATURE_FRAME_BOOST": "y",
+        "CONFIG_OPLUS_FEATURE_MULTI_FBG": "y",
+        "CONFIG_OPLUS_CPU_AUDIO_PERF": "y",
+        "CONFIG_UA_KERNEL_CPU_IOCTL": "y",
+        "CONFIG_OPLUS_BINDER_STRATEGY": "y",
+        "CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG": "n",
+        "CONFIG_OPLUS_FEATURE_TASK_SCHED": "n",
+        "CONFIG_OPLUS_FEATURE_EAS_OPT": "n",
+        "CONFIG_OPLUS_FEATURE_QOS_SCHED": "y",
+        "CONFIG_OPLUS_CPU_FREQ_GOV_UAG": "n",
+        "CONFIG_OPLUS_FEATURE_OCH": "n",
+        "CONFIG_SCHED_WALT": "y"
       }
     }
   ]

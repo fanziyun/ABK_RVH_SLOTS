@@ -17,20 +17,21 @@ ROOT = Path(__file__).resolve().parents[1]
 class UxSchedulerModuleTest(unittest.TestCase):
     def test_payload_and_patchpack_are_closed(self) -> None:
         payload = sorted(path for path in (ROOT / "files").rglob("*") if path.is_file())
-        self.assertEqual(len(payload), 152)
         spec = json.loads((ROOT / "patchpack.json").read_text(encoding="utf-8"))
         copies = {step["source"] for step in spec["steps"] if step["op"] == "copy"}
-        expected = {path.relative_to(ROOT).as_posix() for path in payload}
+        expected = {path.relative_to(ROOT).as_posix() for path in payload
+                    if not path.is_relative_to(ROOT / "files/kernel/sched/walt")
+                    or path.name == "Kconfig"}
         self.assertEqual(copies, expected)
         self.assertIn("files/kernel/oplus_cpu/sched/sched_assist/Makefile", copies)
         self.assertIn("files/kernel/oplus_cpu/sched/frame_boost/Makefile", copies)
-        self.assertIn("files/kernel/sched/walt/Makefile", copies)
+        self.assertIn("files/kernel/sched/walt/Kconfig", copies)
+        self.assertNotIn("files/kernel/sched/walt/Makefile", copies)
 
     def test_kbuild_exports_repository_root_include_path(self) -> None:
         for relative in (
             "files/kernel/oplus_cpu/Makefile",
             "files/kernel/oplus_cpu/uad/Makefile",
-            "files/kernel/sched/walt/Makefile",
         ):
             text = (ROOT / relative).read_text(encoding="utf-8")
             self.assertIn("LINUXINCLUDE += -I$(srctree)/", text)
@@ -116,7 +117,8 @@ class UxSchedulerModuleTest(unittest.TestCase):
             self.assertIn("ANDROID_RVH_NR_PROBES_MAX\t3", tracepoint)
             self.assertEqual(tracepoint.count("oplus_ux_scheduler:"), 1)
             self.assertTrue((common / "kernel/oplus_cpu/sched/frame_boost/Makefile").is_file())
-            self.assertTrue((common / "kernel/sched/walt/walt.c").is_file())
+            self.assertFalse((common / "kernel/sched/walt/walt.c").exists())
+            self.assertTrue((common / "kernel/sched/walt/Kconfig").is_file())
             self.assertEqual(
                 (common / "fs/proc/base.c").read_text(encoding="utf-8").count('"ux_state"'),
                 1,
@@ -126,8 +128,11 @@ class UxSchedulerModuleTest(unittest.TestCase):
                 (common / "fs/proc/Makefile").read_text(encoding="utf-8"),
             )
             config = (common / "arch/arm64/configs/gki_defconfig").read_text(encoding="utf-8")
-            self.assertEqual(config.count("CONFIG_SCHED_WALT=m"), 1)
-            self.assertEqual(config.count("CONFIG_OPLUS_CPU_AUDIO_PERF=m"), 1)
+            self.assertEqual(config.count("CONFIG_SCHED_WALT=m"), 0)
+            self.assertEqual(config.count("CONFIG_SCHED_WALT=y"), 1)
+            self.assertEqual(config.count("CONFIG_OPLUS_CPU_FREQ_GOV_UAG=n"), 1)
+            self.assertEqual(config.count("CONFIG_OPLUS_FEATURE_OCH=n"), 1)
+            self.assertEqual(config.count("CONFIG_OPLUS_CPU_AUDIO_PERF=y"), 1)
             self.assertEqual(config.count("CONFIG_LOCAL_TEST=y"), 1)
 
     def test_installer_preflights_conflicts_before_patching(self) -> None:
@@ -252,28 +257,24 @@ class UxSchedulerModuleTest(unittest.TestCase):
         append_text = "\\n".join(step["text"] for step in steps if step["op"] == "append")
         self.assertIn('source "kernel/oplus_cpu/Kconfig"', append_text)
         self.assertIn('source "kernel/sched/walt/Kconfig"', append_text)
+        self.assertNotIn("obj-$(CONFIG_SCHED_WALT) += walt/", append_text)
         configs = {}
         for step in steps:
             if step["op"] == "config":
                 configs.update(step["values"])
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_SCHED_ASSIST"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_FRAME_BOOST"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_MULTI_FBG"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_CPU_AUDIO_PERF"], "m")
-        self.assertEqual(configs["CONFIG_UA_KERNEL_CPU_IOCTL"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_BINDER_STRATEGY"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_TASK_SCHED"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_EAS_OPT"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_QOS_SCHED"], "m")
-        self.assertEqual(configs["CONFIG_OPLUS_CPU_FREQ_GOV_UAG"], "m")
-        self.assertEqual(configs["CONFIG_UAG_NONLINEAR_FREQ_CTL"], "y")
-        self.assertEqual(configs["CONFIG_OPLUS_UAG_USE_TL"], "y")
-        self.assertEqual(configs["CONFIG_OPLUS_UAG_AMU_AWARE"], "y")
-        self.assertEqual(configs["CONFIG_OPLUS_MULTI_LV_TL"], "y")
-        self.assertEqual(configs["CONFIG_OPLUS_UAG_SOFT_LIMIT"], "y")
-        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_OCH"], "m")
-        self.assertEqual(configs["CONFIG_SCHED_WALT"], "m")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_SCHED_ASSIST"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_FRAME_BOOST"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_MULTI_FBG"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_CPU_AUDIO_PERF"], "y")
+        self.assertEqual(configs["CONFIG_UA_KERNEL_CPU_IOCTL"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_BINDER_STRATEGY"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG"], "n")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_TASK_SCHED"], "n")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_EAS_OPT"], "n")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_QOS_SCHED"], "y")
+        self.assertEqual(configs["CONFIG_OPLUS_CPU_FREQ_GOV_UAG"], "n")
+        self.assertEqual(configs["CONFIG_OPLUS_FEATURE_OCH"], "n")
+        self.assertEqual(configs["CONFIG_SCHED_WALT"], "y")
 
     def test_no_sailboat_dependency_in_root_runtime_files(self) -> None:
         for relative in ("setup.sh", "scripts/apply_ux_scheduler.py", "module.conf"):

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = {
     "SchedAssist": ROOT / "files/kernel/oplus_cpu/sched/sched_assist",
     "FrameBoost": ROOT / "files/kernel/oplus_cpu/sched/frame_boost",
-    "WALT": ROOT / "files/kernel/sched/walt",
+    "vendor-WALT": ROOT / "tests/data/k70-3.0.307-rvh-hooks.json",
 }
 
 # Values produced by files/kernel/oplus_cpu/Kconfig defaults plus the root
@@ -36,7 +36,12 @@ MODULE_CONFIG = {
     "CONFIG_OPLUS_FEATURE_MULTI_FBG": "m",
     "CONFIG_OPLUS_CPU_AUDIO_PERF": "m",
     "CONFIG_UA_KERNEL_CPU_IOCTL": "m",
-    "CONFIG_SCHED_WALT": "m",
+    "CONFIG_OPLUS_FEATURE_ABNORMAL_FLAG": "n",
+    "CONFIG_OPLUS_FEATURE_TASK_SCHED": "n",
+    "CONFIG_OPLUS_FEATURE_EAS_OPT": "n",
+    "CONFIG_OPLUS_CPU_FREQ_GOV_UAG": "n",
+    "CONFIG_OPLUS_FEATURE_OCH": "n",
+    "CONFIG_SCHED_WALT": "y",
 }
 
 # Fallback values for base-kernel symbols used in guards when no real target
@@ -162,8 +167,12 @@ def registrations(component_dir: Path, config: dict[str, str]) -> dict[str, list
 
 
 def survey(config: dict[str, str]) -> dict[str, dict[str, object]]:
-    per_component = {name: registrations(directory, config)
-                     for name, directory in COMPONENTS.items()}
+    per_component = {}
+    for name, directory in COMPONENTS.items():
+        if name == "vendor-WALT":
+            per_component[name] = load_vendor_hooks(directory)
+        else:
+            per_component[name] = registrations(directory, config)
     hooks = sorted(set().union(*(set(found) for found in per_component.values())))
     table: dict[str, dict[str, object]] = {}
     for hook in hooks:
