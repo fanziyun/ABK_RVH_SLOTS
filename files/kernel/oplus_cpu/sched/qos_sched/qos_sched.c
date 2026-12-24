@@ -42,11 +42,13 @@ typedef struct qos_sched_node {
 	const struct proc_ops *opts;
 } qos_sched_node_t;
 
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 noinline int tracing_mark_write(const char *buf)
 {
 	trace_printk(buf);
 	return 0;
 }
+#endif
 
 static int qs_get_task_qos_level(struct task_struct *p)
 {
