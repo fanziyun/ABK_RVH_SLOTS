@@ -319,11 +319,13 @@ static int list_count(struct list_head *head)
 	return count;
 }
 
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 noinline int tracing_mark_write(const char *buf)
 {
 	trace_printk(buf);
 	return 0;
 }
+#endif
 
 static inline bool is_task_servicemg(struct task_struct *task)
 {
