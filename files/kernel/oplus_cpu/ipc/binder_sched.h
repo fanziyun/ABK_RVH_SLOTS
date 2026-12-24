@@ -150,9 +150,6 @@ struct oplus_binder_struct {
 	struct hlist_node node;
 	struct binder_transaction *transaction;
 	bool not_async_ux;
-	struct hlist_node node;
-	struct binder_transaction *transaction;
-	bool not_async_ux;
 	int async_ux_enable;
 	bool pending_async;
 	bool async_ux_no_thread;
