@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = {
     "SchedAssist": ROOT / "files/kernel/oplus_cpu/sched/sched_assist",
     "FrameBoost": ROOT / "files/kernel/oplus_cpu/sched/frame_boost",
+    "SchedBoostHint": ROOT / "files/kernel/oplus_cpu/sched_boost_hint.c",
     "vendor-WALT": ROOT / "tests/data/k70-3.0.307-rvh-hooks.json",
 }
 
@@ -155,7 +156,8 @@ def iter_active_lines(text: str, config: dict[str, str]):
 
 def registrations(component_dir: Path, config: dict[str, str]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
-    for path in sorted(component_dir.rglob("*")):
+    paths = [component_dir] if component_dir.is_file() else sorted(component_dir.rglob("*"))
+    for path in paths:
         if path.suffix not in {".c", ".h"} or not path.is_file():
             continue
         text = "\n".join(line for _, line in

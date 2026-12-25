@@ -101,7 +101,7 @@
 
 ## 配置与限制
 
-- 候选配置：OPLUS_FEATURE_SCHED_ASSIST=m、OPLUS_FEATURE_FRAME_BOOST=m、OPLUS_FEATURE_MULTI_FBG=m、OPLUS_CPU_AUDIO_PERF=m、UA_KERNEL_CPU_IOCTL=m、SCHED_WALT=m。
+- 当前 ABK 构建将 SchedAssist、FrameBoost、multi-FBG、音频调度、UAD ioctl 和 Binder strategy 内建，CONFIG_SCHED_WALT=y 保持 ROM permanent vendor sched_walt.ko。
 - OPLUS_SYSTEM_KERNEL_QCOM=y 时 SchedAssist 走 QCOM 分支：注册 enqueue_task/dequeue_task，关闭 check_preempt_wakeup、replace_next_task_fair、find_lowest_rq、post_init_entity_util_avg（WALT 自己仍注册其中一部分）。
 - OPLUS_SCHED_GROUP_OPT 为 bool 默认 y，依赖 =m 的 SchedAssist；Kconfig 会把 bool 的 mod 提升为 yes，所以该组 hook 会启用，除非显式关闭。
 - FrameBoost 选择官方 multi-RTG 版本，并与对应 UAD multi-RTG ioctl 配对；仍需 227 编译验证。
@@ -117,6 +117,12 @@
 - 不使用原厂 197 KO；必须在同一 5.15.227 构建中生成 Module.symvers、KO、CRC/CFI 结果。
 - 当前 App 动画卡顿尚无 Redmi K70 同 App FrameTimeline 基线，暂不能归因于 FrameBoost。
 - 本地准备树的 cgroup 符号 CRC 与实机不一致，普通加载被内核拒绝；测试专用覆盖值曾让 SchedAssist 进入运行时并暴露槽 0 panic。该覆盖不可作为交付物，必须由 ABK 同次构建生成正确 CRCs。
+
+### 不替换 vendor WALT 的 /dev/sched_boost 调度路径
+
+移植版 WALT 的原始共享页实现由 walt_module_init() 初始化，并在 per_task_boost() 中把活跃 hint 变成严格最大 task boost。当前设备的 permanent sched_walt.ko 由 ROM 提供，因此 built-in sidecar 单独注册同 ABI 的三槽共享页，等待 vendor WALT 完成初始化后注册 android_rvh_select_task_rq_fair。活跃 hint TID 的唤醒选核会在该线程允许的在线 CPU 集合内选择最高 capacity CPU，从而产生实际的 CPU placement boost。
+
+这个兼容路径保留厂商 WALT，当前实现的调度效果是 wake placement，不复刻移植版 WALT 的严格最大 util boost。运行时验收需要确认 KSU 策略给 /dev/sched_boost 正确打标签、ColorOS 成功 mmap 共享页，并在日志中观察到 tid=... moved from cpu... to cpu...。
 
 ## 下一步门禁
 

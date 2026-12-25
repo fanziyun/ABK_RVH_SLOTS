@@ -29,7 +29,12 @@ class HookCensusTest(unittest.TestCase):
         counts = {name: sum(1 for entry in self.table.values()
                             if name in entry["consumers"])
                   for name in hook_census.COMPONENTS}
-        self.assertEqual(counts, {"SchedAssist": 20, "FrameBoost": 8, "vendor-WALT": 56})
+        self.assertEqual(counts, {
+            "SchedAssist": 20,
+            "FrameBoost": 8,
+            "SchedBoostHint": 1,
+            "vendor-WALT": 56,
+        })
         self.assertEqual(len(self.table), 72)
 
     def test_enqueue_tracepoints_are_distinct(self) -> None:
@@ -43,7 +48,9 @@ class HookCensusTest(unittest.TestCase):
     def test_shared_hooks(self) -> None:
         shared = {hook for hook, entry in self.table.items()
                   if len(entry["consumers"]) > 1}
-        self.assertEqual(len(shared), 12)
+        self.assertEqual(len(shared), 13)
+        self.assertEqual(self.consumers("android_rvh_select_task_rq_fair"),
+                         ["SchedBoostHint", "vendor-WALT"])
         self.assertEqual(self.consumers("android_rvh_flush_task"),
                          ["FrameBoost", "vendor-WALT"])
         self.assertEqual(self.consumers("android_rvh_new_task_stats"),

@@ -293,6 +293,24 @@ class UxSchedulerModuleTest(unittest.TestCase):
         self.assertIn("struct hlist_node node;", header)
         self.assertIn("bool not_async_ux;", header)
 
+    def test_sched_boost_hint_sidecar_consumes_shared_page_without_vendor_walt_source(self) -> None:
+        source = (ROOT / "files/kernel/oplus_cpu/sched_boost_hint.c").read_text(
+            encoding="utf-8")
+        makefile = (ROOT / "files/kernel/oplus_cpu/Makefile").read_text(
+            encoding="utf-8")
+
+        self.assertIn(".name = \"sched_boost\"", source)
+        self.assertIn("sched_boost_hint_active(task_pid_nr(p))", source)
+        self.assertIn("register_trace_android_rvh_select_task_rq_fair", source)
+        self.assertIn("register_module_notifier", source)
+        self.assertIn('!strcmp(module->name, "sched_walt")', source)
+        self.assertLess(source.index("ret = misc_register(&sched_boost_hint_dev)"),
+                        source.index("ret = register_module_notifier"))
+        self.assertIn("arch_scale_cpu_capacity(cpu)", source)
+        self.assertIn("obj-$(CONFIG_OPLUS_FEATURE_SCHED_ASSIST) += sched_boost_hint.o",
+                      makefile)
+        self.assertNotIn("obj-$(CONFIG_SCHED_WALT) += walt/", makefile)
+
     def test_no_sailboat_dependency_in_root_runtime_files(self) -> None:
         for relative in ("setup.sh", "scripts/apply_ux_scheduler.py", "module.conf"):
             self.assertNotIn("Sailboat_kernel_5.15", (ROOT / relative).read_text(encoding="utf-8"))

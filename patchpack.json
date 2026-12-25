@@ -537,6 +537,11 @@
     },
     {
       "op": "copy",
+      "source": "files/kernel/oplus_cpu/sched_boost_hint.c",
+      "path": "common/kernel/oplus_cpu/sched_boost_hint.c"
+    },
+    {
+      "op": "copy",
       "source": "files/kernel/oplus_cpu/uad/cpufreq_uag.h",
       "path": "common/kernel/oplus_cpu/uad/cpufreq_uag.h"
     },
