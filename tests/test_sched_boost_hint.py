@@ -5,6 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WALT = ROOT / "files/kernel/sched/walt"
 SOURCE = WALT / "sched_boost_hint.c"
+SIDECAR = ROOT / "files/kernel/oplus_cpu/sched_boost_hint.c"
 
 
 class SchedBoostHintTests(unittest.TestCase):
@@ -48,6 +49,12 @@ class SchedBoostHintTests(unittest.TestCase):
             source,
             r"ret = sched_boost_hint_init\(\);\s+if \(ret\)\s+return ret;",
         )
+
+    def test_sidecar_attempts_registration_when_vendor_walt_is_already_live(self) -> None:
+        source = SIDECAR.read_text(encoding="utf-8")
+        self.assertIn("register_module_notifier", source)
+        self.assertIn("schedule_delayed_work(&sched_boost_hint_register_work", source)
+        self.assertIn("attempting vendor WALT hook registration", source)
 
 
 if __name__ == "__main__":

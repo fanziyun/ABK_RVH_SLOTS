@@ -219,7 +219,10 @@ static int __init sched_boost_hint_init(void)
 		pr_err("sched_boost_hint: WALT load notifier registration failed: %d\n", ret);
 		return ret;
 	}
-	pr_info("sched_boost_hint: waiting for vendor WALT to register\n");
+	/* sched_walt may already be live before this builtin initcall runs. */
+	schedule_delayed_work(&sched_boost_hint_register_work,
+			      msecs_to_jiffies(1000));
+	pr_info("sched_boost_hint: attempting vendor WALT hook registration\n");
 	return 0;
 }
 device_initcall(sched_boost_hint_init);
