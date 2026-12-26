@@ -1,6 +1,6 @@
 id=frameboost_ioctl_policy
 name=FrameBoost and SchedBoost SELinux policy
-version=1.5
-versionCode=6
+version=1.6
+versionCode=7
 author=Codex
 description=Early-boot FrameBoost proc labels, ioctl permissions and sched_boost access for ColorOS validation

@@ -1,3 +1,4 @@
+type sched_boost_device dev_type;
 typeattribute sched_boost_device dev_type;
 allow priv_app_36 proc_frame_boost_ctrl file { open read write getattr ioctl };
 allow mediaprovider proc_frame_boost_ctrl file { open read write getattr ioctl };
