@@ -21,7 +21,6 @@ static ssize_t proc_oplus_ux_state_read(struct file *file, char __user *buf,
 {
 	struct task_struct *task;
 	char kernel_buf[OPLUS_UX_STATE_BUFSZ];
-	int (*get_state)(struct task_struct *task);
 	int state;
 	int len;
 
@@ -29,14 +28,22 @@ static ssize_t proc_oplus_ux_state_read(struct file *file, char __user *buf,
 	if (!task)
 		return -ESRCH;
 
-	get_state = symbol_get(oplus_proc_thread_ux_state_get);
-	if (!get_state) {
-		put_task_struct(task);
-		return -ENOENT;
-	}
+#if IS_BUILTIN(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
+	state = oplus_proc_thread_ux_state_get(task);
+#else
+	{
+		int (*get_state)(struct task_struct *task);
 
-	state = get_state(task);
-	symbol_put(oplus_proc_thread_ux_state_get);
+		get_state = symbol_get(oplus_proc_thread_ux_state_get);
+		if (!get_state) {
+			put_task_struct(task);
+			return -ENOENT;
+		}
+
+		state = get_state(task);
+		symbol_put(oplus_proc_thread_ux_state_get);
+	}
+#endif
 	put_task_struct(task);
 
 	len = scnprintf(kernel_buf, sizeof(kernel_buf), "%d\n", state);
@@ -49,7 +56,6 @@ static ssize_t proc_oplus_ux_state_write(struct file *file,
 {
 	struct task_struct *task;
 	char kernel_buf[OPLUS_UX_STATE_BUFSZ];
-	long (*set_state)(pid_t, pid_t, int, bool);
 	int ux_state;
 	long ret;
 	bool from_sys_or_app;
@@ -68,15 +74,23 @@ static ssize_t proc_oplus_ux_state_write(struct file *file,
 	if (!task)
 		return -ESRCH;
 
-	set_state = symbol_get(write_task_ux);
-	if (!set_state) {
-		put_task_struct(task);
-		return -ENOENT;
-	}
-
 	from_sys_or_app = current_uid().val == 0 || current_uid().val == 1000;
-	ret = set_state(task->tgid, task->pid, ux_state, from_sys_or_app);
-	symbol_put(write_task_ux);
+#if IS_BUILTIN(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
+	ret = write_task_ux(task->tgid, task->pid, ux_state, from_sys_or_app);
+#else
+	{
+		long (*set_state)(pid_t, pid_t, int, bool);
+
+		set_state = symbol_get(write_task_ux);
+		if (!set_state) {
+			put_task_struct(task);
+			return -ENOENT;
+		}
+
+		ret = set_state(task->tgid, task->pid, ux_state, from_sys_or_app);
+		symbol_put(write_task_ux);
+	}
+#endif
 	put_task_struct(task);
 
 	return ret < 0 ? ret : count;

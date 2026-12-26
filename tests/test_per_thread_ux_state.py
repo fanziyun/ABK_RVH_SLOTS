@@ -19,8 +19,15 @@ class PerThreadUxStateTests(unittest.TestCase):
         self.assertIn("obj-y += oplus_ux_state.o", generator)
         self.assertIn("const struct file_operations", CORE.read_text(encoding="utf-8"))
 
-    def test_write_uses_existing_sched_assist_export(self) -> None:
+    def test_builtin_and_module_sched_assist_paths_use_exported_functions(self) -> None:
         source = CORE.read_text(encoding="utf-8")
+        self.assertEqual(source.count("#if IS_BUILTIN(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)"), 2)
+        self.assertIn("state = oplus_proc_thread_ux_state_get(task);", source)
+        self.assertIn(
+            "ret = write_task_ux(task->tgid, task->pid, ux_state, from_sys_or_app);",
+            source,
+        )
+        self.assertIn("symbol_get(oplus_proc_thread_ux_state_get)", source)
         self.assertIn("symbol_get(write_task_ux)", source)
         self.assertIn("current_uid().val == 0 || current_uid().val == 1000", source)
         self.assertIn(
@@ -32,7 +39,7 @@ class PerThreadUxStateTests(unittest.TestCase):
         self.assertIn("get_proc_task(file_inode(file))", source)
         self.assertIn("put_task_struct(task)", source)
 
-    def test_module_absence_is_reported_not_faked(self) -> None:
+    def test_unavailable_module_symbols_are_reported(self) -> None:
         source = CORE.read_text(encoding="utf-8")
         self.assertIn("if (!set_state)", source)
         self.assertIn("return -ENOENT", source)

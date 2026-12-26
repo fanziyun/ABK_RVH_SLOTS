@@ -1,0 +1,1 @@
+genfscon proc /oplus_frame_boost/sys_ctrl u:object_r:proc_frame_boost_ctrl:s0
