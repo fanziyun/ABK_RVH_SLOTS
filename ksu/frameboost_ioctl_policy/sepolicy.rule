@@ -1,0 +1,10 @@
+allowxperm priv_app_36 proc_frame_boost_ctrl file ioctl { 0xde01 0xde02 };
+allowxperm mediaprovider proc_frame_boost_ctrl file ioctl { 0xde01 0xde02 };
+type sched_boost_device dev_type;
+type_transition ueventd device chr_file sched_boost_device sched_boost;
+allow priv_app_36 sched_boost_device chr_file { open read write getattr map };
+allow mediaprovider sched_boost_device chr_file { open read write getattr map };
+allow platform_app sched_boost_device chr_file { open read write getattr map };
+allow system_server sched_boost_device chr_file { open read write getattr map };
+allow surfaceflinger sched_boost_device chr_file { open read write getattr map };
+allow hal_oplus_performance_default sched_boost_device chr_file { open read write getattr map };

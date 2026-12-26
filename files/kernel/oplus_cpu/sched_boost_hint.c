@@ -171,11 +171,6 @@ static void sched_boost_hint_register_workfn(struct work_struct *work)
 	}
 
 	sched_boost_hint_hook_registered = true;
-	ret = misc_register(&sched_boost_hint_dev);
-	if (ret) {
-		pr_err("sched_boost_hint: misc device registration failed: %d\n", ret);
-		return;
-	}
 	pr_info("sched_boost_hint: registered after vendor WALT with CPU selection boost\n");
 }
 

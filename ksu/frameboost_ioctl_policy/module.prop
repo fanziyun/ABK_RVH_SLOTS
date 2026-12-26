@@ -1,0 +1,6 @@
+id=frameboost_ioctl_policy
+name=FrameBoost and SchedBoost SELinux policy
+version=1.2
+versionCode=3
+author=Codex
+description=Allow FrameBoost ioctls and ColorOS sched_boost shared-page access
