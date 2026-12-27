@@ -70,12 +70,25 @@ static bool sched_boost_hint_active(pid_t tid)
 	return false;
 }
 
+static bool sched_boost_cpu_allowed(struct task_struct *p, int cpu)
+{
+	bool allowed = true;
+
+	if (!cpu_active(cpu) || !cpumask_test_cpu(cpu, p->cpus_ptr))
+		return false;
+
+	/* Vendor WALT can pause a CPU without removing it from cpu_active_mask. */
+	trace_android_rvh_is_cpu_allowed(p, cpu, &allowed);
+	return allowed;
+}
+
 static void sched_boost_hint_select_task_rq_fair(void *unused,
 		struct task_struct *p, int prev_cpu, int sd_flag, int wake_flags,
 		int *new_cpu)
 {
+	unsigned long min_capacity = ~0UL;
 	unsigned long max_capacity = 0;
-	unsigned int top_cpu_count = 0;
+	cpumask_t candidates;
 	unsigned int selected_index;
 	int selected_cpu = -1;
 	int cpu;
@@ -83,39 +96,37 @@ static void sched_boost_hint_select_task_rq_fair(void *unused,
 	if (!new_cpu || !sched_boost_hint_active(task_pid_nr(p)))
 		return;
 
-	for_each_cpu(cpu, p->cpus_ptr) {
-		unsigned long capacity;
+	cpumask_clear(&candidates);
+	for_each_possible_cpu(cpu) {
+		unsigned long capacity = arch_scale_cpu_capacity(cpu);
 
-		if (!cpu_active(cpu))
+		min_capacity = min(min_capacity, capacity);
+		if (capacity < max_capacity || !sched_boost_cpu_allowed(p, cpu))
 			continue;
 
-		capacity = arch_scale_cpu_capacity(cpu);
 		if (capacity > max_capacity) {
 			max_capacity = capacity;
-			top_cpu_count = 1;
-		} else if (capacity == max_capacity) {
-			top_cpu_count++;
+			cpumask_clear(&candidates);
 		}
+		cpumask_set_cpu(cpu, &candidates);
 	}
 
-	if (!top_cpu_count)
+	/* Leave placement to WALT when only the lowest tier is available. */
+	if (max_capacity <= min_capacity)
 		return;
-	if (*new_cpu >= 0 && *new_cpu < nr_cpu_ids && cpu_active(*new_cpu) &&
-	    cpumask_test_cpu(*new_cpu, p->cpus_ptr) &&
-	    arch_scale_cpu_capacity(*new_cpu) == max_capacity)
+	if (*new_cpu >= 0 && *new_cpu < nr_cpu_ids &&
+	    cpumask_test_cpu(*new_cpu, &candidates))
 		return;
 
-	selected_index = task_pid_nr(p) % top_cpu_count;
-	for_each_cpu(cpu, p->cpus_ptr) {
-		if (!cpu_active(cpu) || arch_scale_cpu_capacity(cpu) != max_capacity)
-			continue;
+	selected_index = task_pid_nr(p) % cpumask_weight(&candidates);
+	for_each_cpu(cpu, &candidates) {
 		if (!selected_index--) {
 			selected_cpu = cpu;
 			break;
 		}
 	}
 
-	if (selected_cpu >= 0) {
+	if (selected_cpu >= 0 && sched_boost_cpu_allowed(p, selected_cpu)) {
 		*new_cpu = selected_cpu;
 		if (atomic_inc_return(&sched_boost_hint_redirect_count) <= 8)
 			pr_info("sched_boost_hint: tid=%d moved from cpu%d to cpu%d\n",
