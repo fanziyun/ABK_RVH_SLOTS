@@ -163,10 +163,31 @@ static ssize_t proc_sched_assist_enabled_write(struct file *file, const char __u
 	if (err)
 		return err;
 
+#ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
+	if (!(val & FEATURE_COMMON)) {
+		pr_info("sched_assist_enabled: ignoring disable request=%d from %s[%d]\n",
+			val, current->comm, current->pid);
+		val |= FEATURE_COMMON;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_SPREAD)
+		val |= FEATURE_SPREAD;
+#endif
+	}
+#endif
+
 	global_sched_assist_enabled = val;
 
 	return count;
 }
+
+void sched_assist_enable_default(void)
+{
+	int enabled = FEATURE_COMMON;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_SPREAD)
+	enabled |= FEATURE_SPREAD;
+#endif
+	WRITE_ONCE(global_sched_assist_enabled, enabled);
+}
+EXPORT_SYMBOL_GPL(sched_assist_enable_default);
 
 static ssize_t proc_sched_assist_enabled_read(struct file *file, char __user *buf,
 		size_t count, loff_t *ppos)

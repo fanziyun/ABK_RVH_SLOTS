@@ -15,6 +15,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UxSchedulerModuleTest(unittest.TestCase):
+    def test_qcom_sched_assist_cannot_be_disabled_by_late_userspace_write(self) -> None:
+        source = (ROOT / "files/kernel/oplus_cpu/sched/sched_assist/sa_sysfs.c").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("if (!(val & FEATURE_COMMON))", source)
+        self.assertIn("val |= FEATURE_COMMON", source)
+        self.assertIn("ignoring disable request=%d from %s[%d]", source)
+
+        init = (ROOT / "files/kernel/oplus_cpu/sched/sched_assist/sched_assist.c").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("sched_assist_enable_default();", init)
+
     def test_payload_and_patchpack_are_closed(self) -> None:
         payload = sorted(path for path in (ROOT / "files").rglob("*") if path.is_file())
         spec = json.loads((ROOT / "patchpack.json").read_text(encoding="utf-8"))

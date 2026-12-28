@@ -16,6 +16,7 @@ enum {
 
 extern int global_sched_assist_enabled;
 extern int global_sched_assist_scene;
+void sched_assist_enable_default(void);
 extern char global_ux_task[];
 extern pid_t save_audio_tgid;
 

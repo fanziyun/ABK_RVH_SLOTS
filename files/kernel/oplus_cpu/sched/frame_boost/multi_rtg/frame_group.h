@@ -83,7 +83,7 @@ struct frame_group {
 	atomic64_t curr_util;
 };
 
-#define MULTI_FBG_NUM 5
+#define MULTI_FBG_NUM 8
 struct multi_fbg_id_manager {
 	DECLARE_BITMAP(id_map, MULTI_FBG_NUM);
 	unsigned int offset;

@@ -184,21 +184,28 @@ EXPORT_SYMBOL_GPL(alloc_multi_fbg);
 
 void release_multi_fbg(int id)
 {
+	unsigned int id_offset;
+	bool active;
+
 	if ((id < MULTI_FBG_ID) || (id >= MULTI_FBG_ID + MULTI_FBG_NUM))
 		return;
+	id_offset = id - MULTI_FBG_ID;
 
 	if (unlikely(sysctl_frame_boost_debug & DEBUG_KMSG))
 		ofb_debug("release multi grp_id[%d].\n", id);
 
-	read_lock(&g_id_manager.lock);
-	if (!test_bit(id - MULTI_FBG_ID, g_id_manager.id_map)) {
-		read_unlock(&g_id_manager.lock);
+	write_lock(&g_id_manager.lock);
+	active = test_bit(id_offset, g_id_manager.id_map);
+	if (active)
+		clear_bit(id_offset, g_id_manager.id_map);
+	write_unlock(&g_id_manager.lock);
+
+	if (!active) {
 		ofb_err("multi grp_id[%d] is already inactive\n", id);
 		return;
 	}
-	read_unlock(&g_id_manager.lock);
-
-	free_fbg_id(id);
+	if (unlikely(sysctl_frame_boost_debug & DEBUG_KMSG))
+		ofb_debug("free multi grp_id[%d] succeed, id_offset=%u\n", id, id_offset);
 }
 EXPORT_SYMBOL_GPL(release_multi_fbg);
 

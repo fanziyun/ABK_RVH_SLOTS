@@ -209,7 +209,7 @@ static int __init oplus_sched_assist_init(void)
 		(*_profile_event_register)(PROFILE_TASK_EXIT, &process_exit_notifier_block);
 
 #ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
-	enable_sched_assist(OPLUS_UX_HOOK_MASK);
+	sched_assist_enable_default();
 #endif
 
 	ux_debug("sched assist init succeed!\n");

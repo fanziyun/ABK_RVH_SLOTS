@@ -83,7 +83,7 @@ static inline int stage_mapping_step(int stage)
 /*********************************
  * frame boost ioctl proc
  *********************************/
-static long ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+static long __ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	long ret = 0;
 	int grp_id = 0;
@@ -224,6 +224,17 @@ static long ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		/* ret = -EINVAL; */
 		break;
 	}
+
+	return ret;
+}
+
+static long ofb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+	long ret;
+
+	mutex_lock(&ofb_group_setup_lock);
+	ret = __ofb_ioctl(file, cmd, arg);
+	mutex_unlock(&ofb_group_setup_lock);
 
 	return ret;
 }

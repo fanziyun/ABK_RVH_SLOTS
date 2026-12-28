@@ -167,6 +167,22 @@ class FrameBoostAsyncTest(unittest.TestCase):
         self.assertIn("DEFINE_MUTEX(ofb_group_setup_lock)", legacy)
         self.assertIn("mutex_lock(&ofb_group_setup_lock)", legacy)
 
+    def test_frame_groups_are_released_when_the_owner_process_exits(self) -> None:
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("register_trace_android_vh_exit_signal", source)
+        self.assertIn("unregister_trace_android_vh_exit_signal", source)
+        self.assertIn("get_frame_group_ui(grp_id) == task->pid", source)
+        self.assertIn("clear_all_static_frame_task_lock(grp_id)", source)
+        self.assertIn("release_multi_fbg(grp_id)", source)
+        frame_group = (
+            ROOT / "files/kernel/oplus_cpu/sched/frame_boost/multi_rtg/frame_group.h"
+        ).read_text(encoding="utf-8")
+        self.assertIn("#define MULTI_FBG_NUM 8", frame_group)
+
+        legacy = LEGACY.read_text(encoding="utf-8")
+        self.assertIn("static long __ofb_ioctl(", legacy)
+        self.assertIn("mutex_lock(&ofb_group_setup_lock);\n\tret = __ofb_ioctl", legacy)
+
     def test_no_sailboat_dependency_in_new_sources(self) -> None:
         for path in (HEADER, SOURCE):
             text = path.read_text(encoding="utf-8")

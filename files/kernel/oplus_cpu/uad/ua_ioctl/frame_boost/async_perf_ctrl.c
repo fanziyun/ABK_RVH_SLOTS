@@ -17,6 +17,8 @@
 #include <linux/rcupdate.h>
 #include <linux/sched.h>
 #include <linux/spinlock.h>
+#include <linux/workqueue.h>
+#include <trace/hooks/signal.h>
 #include <linux/uaccess.h>
 
 #include <kernel/oplus_cpu/sched/frame_boost/frame_boost.h>
@@ -68,6 +70,86 @@ static int ofb_async_last_grp = -1;
 static int ofb_async_last_pid = -1;
 static int ofb_async_fling_grp = -1;
 static struct hrtimer ofb_async_fling_timer;
+static bool ofb_async_exit_hook_registered;
+static atomic_t ofb_async_exit_pid[MULTI_FBG_NUM];
+static void ofb_async_exit_workfn(struct work_struct *work);
+static DECLARE_WORK(ofb_async_exit_work, ofb_async_exit_workfn);
+
+static void ofb_async_stop_frame(int grp_id);
+
+static void ofb_async_task_exit(void *unused, struct task_struct *task)
+{
+	int grp_id;
+	int slot;
+
+	if (!task || task->pid != task->tgid)
+		return;
+
+	for (slot = 0; slot < MULTI_FBG_NUM; slot++) {
+		grp_id = slot + MULTI_FBG_ID;
+		if (is_active_multi_frame_fbg(grp_id) &&
+		    get_frame_group_ui(grp_id) == task->pid) {
+			atomic_set(&ofb_async_exit_pid[slot], task->pid);
+			schedule_work(&ofb_async_exit_work);
+		}
+	}
+}
+
+static void ofb_async_exit_workfn(struct work_struct *work)
+{
+	unsigned long flags;
+	int grp_id;
+	int slot;
+	int pid;
+	int fling_grp;
+	int pending;
+
+	do {
+		pending = 0;
+		for (slot = 0; slot < MULTI_FBG_NUM; slot++) {
+			pid = atomic_xchg(&ofb_async_exit_pid[slot], 0);
+			if (pid <= 0)
+				continue;
+			pending++;
+			grp_id = slot + MULTI_FBG_ID;
+
+			mutex_lock(&ofb_async_ioctl_lock);
+			if (ofb_async_exiting) {
+				mutex_unlock(&ofb_async_ioctl_lock);
+				continue;
+			}
+
+			mutex_lock(&ofb_group_setup_lock);
+			if (!is_active_multi_frame_fbg(grp_id) ||
+			    get_frame_group_ui(grp_id) != pid) {
+				mutex_unlock(&ofb_group_setup_lock);
+				mutex_unlock(&ofb_async_ioctl_lock);
+				continue;
+			}
+
+			ofb_async_stop_frame(grp_id);
+			clear_all_static_frame_task_lock(grp_id);
+			release_multi_fbg(grp_id);
+
+			spin_lock_irqsave(&ofb_async_state_lock, flags);
+			ofb_async_owner[slot] = 0;
+			ofb_async_scene_mask[slot] = 0;
+			fling_grp = ofb_async_fling_grp;
+			if (ofb_async_last_pid == pid) {
+				ofb_async_last_grp = -1;
+				ofb_async_last_pid = -1;
+			}
+			if (fling_grp == grp_id)
+				ofb_async_fling_grp = -1;
+			spin_unlock_irqrestore(&ofb_async_state_lock, flags);
+
+			if (fling_grp == grp_id)
+				hrtimer_cancel(&ofb_async_fling_timer);
+			mutex_unlock(&ofb_group_setup_lock);
+			mutex_unlock(&ofb_async_ioctl_lock);
+		}
+	} while (pending);
+}
 
 static int ofb_async_slot(int grp_id)
 {
@@ -565,17 +647,30 @@ static const struct proc_ops ofb_async_fops = {
 
 int ofb_async_perf_init(void)
 {
+	int ret;
+	int i;
+
 	mutex_lock(&ofb_async_ioctl_lock);
 	ofb_async_exiting = false;
 	mutex_unlock(&ofb_async_ioctl_lock);
+	for (i = 0; i < MULTI_FBG_NUM; i++)
+		atomic_set(&ofb_async_exit_pid[i], 0);
+
+	ret = register_trace_android_vh_exit_signal(ofb_async_task_exit, NULL);
+	if (ret)
+		return ret;
+	ofb_async_exit_hook_registered = true;
 
 	hrtimer_init(&ofb_async_fling_timer, CLOCK_MONOTONIC,
 		     HRTIMER_MODE_REL);
 	ofb_async_fling_timer.function = ofb_async_fling_timeout;
 
 	ofb_async_proc_dir = proc_mkdir(OFB_ASYNC_PROC_DIR, NULL);
-	if (!ofb_async_proc_dir)
+	if (!ofb_async_proc_dir) {
+		unregister_trace_android_vh_exit_signal(ofb_async_task_exit, NULL);
+		ofb_async_exit_hook_registered = false;
 		return -ENOMEM;
+	}
 
 	ofb_async_proc_entry = proc_create(OFB_ASYNC_PROC_FILE,
 					  S_IRUSR | S_IWUSR |
@@ -584,6 +679,8 @@ int ofb_async_perf_init(void)
 					  ofb_async_proc_dir,
 					  &ofb_async_fops);
 	if (!ofb_async_proc_entry) {
+		unregister_trace_android_vh_exit_signal(ofb_async_task_exit, NULL);
+		ofb_async_exit_hook_registered = false;
 		remove_proc_entry(OFB_ASYNC_PROC_DIR, NULL);
 		ofb_async_proc_dir = NULL;
 		return -ENOMEM;
@@ -600,6 +697,12 @@ void ofb_async_perf_exit(void)
 	mutex_lock(&ofb_async_ioctl_lock);
 	ofb_async_exiting = true;
 	mutex_unlock(&ofb_async_ioctl_lock);
+
+	if (ofb_async_exit_hook_registered) {
+		unregister_trace_android_vh_exit_signal(ofb_async_task_exit, NULL);
+		ofb_async_exit_hook_registered = false;
+	}
+	flush_work(&ofb_async_exit_work);
 
 	if (ofb_async_proc_dir != NULL) {
 		remove_proc_entry(OFB_ASYNC_PROC_FILE, ofb_async_proc_dir);
