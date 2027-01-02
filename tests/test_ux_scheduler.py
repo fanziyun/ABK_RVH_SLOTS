@@ -148,6 +148,21 @@ class UxSchedulerModuleTest(unittest.TestCase):
             self.assertEqual(config.count("CONFIG_OPLUS_CPU_AUDIO_PERF=y"), 1)
             self.assertEqual(config.count("CONFIG_LOCAL_TEST=y"), 1)
 
+            kmi = common / "android/abi_gki_aarch64_oplus"
+            kmi.parent.mkdir()
+            kmi.write_text("[abi_symbol_list]\n  existing_symbol\n", encoding="utf-8")
+            for _ in range(2):
+                subprocess.run(command + ["--vermeer-walt"], check=True, capture_output=True)
+            self.assertTrue((common / "kernel/sched/walt/walt.c").is_file())
+            config = (common / "arch/arm64/configs/gki_defconfig").read_text(encoding="utf-8")
+            self.assertNotIn("CONFIG_SCHED_WALT=y", config)
+            self.assertEqual(config.count("CONFIG_SCHED_WALT=m"), 1)
+            makefile = (common / "kernel/sched/Makefile").read_text(encoding="utf-8")
+            self.assertEqual(makefile.count("obj-$(CONFIG_SCHED_WALT) += walt/"), 1)
+            symbols = kmi.read_text(encoding="utf-8").splitlines()
+            for name in ("existing_symbol", "register_mi_update_fravg", "fbg_game_ed", "test_task_ux"):
+                self.assertEqual(symbols.count("  " + name), 1)
+
     def test_installer_preflights_conflicts_before_patching(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             kernel_root = Path(directory) / "kernel"

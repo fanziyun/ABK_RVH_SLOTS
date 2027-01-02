@@ -59,16 +59,29 @@ class WaltFrameBoostIntegrationTest(unittest.TestCase):
     def test_xiaomi_consumer_call_sites(self) -> None:
         self.assert_contains(
             "walt.c",
-            "walt_compat_run_fravg_hook(p, rq, 0, wallclock, irqtime, event);",
+            "u64 get_scale_exec_time(u64 delta, int cpu, struct walt_task_struct *wts)",
+            "return scale_exec_time(delta, cpu_rq(cpu), NULL);",
             "walt_compat_run_window_hook(cpu);",
             "EXPORT_SYMBOL_GPL(walt_update_task_ravg);",
             "EXPORT_SYMBOL_GPL(cluster_head);",
         )
-        self.assert_contains(
-            "cpufreq_walt.c",
-            "walt_compat_run_oem_freq_hook(util, policy->cpuinfo.max_freq,",
-            "EXPORT_PER_CPU_SYMBOL_GPL(waltgov_cb_data);",
-        )
+        self.assert_contains("cpufreq_walt.c", "EXPORT_PER_CPU_SYMBOL_GPL(waltgov_cb_data);")
+
+    def test_migt_sees_accounting_flags_and_previous_mark(self) -> None:
+        walt = (WALT / "walt.c").read_text(encoding="utf-8")
+        start = walt.index("void walt_update_task_ravg(")
+        update = walt[start:walt.index("EXPORT_SYMBOL_GPL(walt_update_task_ravg)", start)]
+        hook = update.index("fravg_hook(p, rq, fstat, wallclock, irqtime, event);")
+        for flag in ("MIGT_PKG_BUSY", "MIGT_CPU_BUSY", "MIGT_TASK_DEMAND"):
+            self.assertIn(f"fstat |= {flag};", update[:hook])
+        self.assertLess(update.index("walt_compat_metis_update_pkg_load("), hook)
+        self.assertLess(hook, update.index("wts->mark_start = wallclock;"))
+
+    def test_migt_can_request_update_before_frequency_cache_check(self) -> None:
+        governor = (WALT / "cpufreq_walt.c").read_text(encoding="utf-8")
+        hook = governor.index("hook(NULL, util, policy->cpuinfo.max_freq, max, &next_freq, policy,")
+        self.assertLess(hook, governor.index("trace_waltgov_next_freq("))
+        self.assertLess(hook, governor.index("freq == wg_policy->cached_raw_freq"))
 
 
 if __name__ == "__main__":

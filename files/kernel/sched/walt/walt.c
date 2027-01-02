@@ -1019,12 +1019,17 @@ static void migrate_top_tasks_addition(struct task_struct *p, struct rq *rq)
 	}
 }
 
-static inline bool is_new_task(struct task_struct *p)
+bool is_new_task(struct task_struct *p)
 {
-	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
+	struct walt_task_struct *wts;
 
+	if (unlikely(!p))
+		return false;
+
+	wts = (struct walt_task_struct *)p->android_vendor_data1;
 	return wts->active_time < NEW_TASK_ACTIVE_TIME;
 }
+EXPORT_SYMBOL_GPL(is_new_task);
 
 static inline void run_walt_irq_work_rollover(u64 old_window_start, struct rq *rq);
 
@@ -1529,13 +1534,14 @@ static void rollover_task_window(struct task_struct *p, bool full_window)
 }
 
 
-static inline int cpu_is_waiting_on_io(struct rq *rq)
+int cpu_is_waiting_on_io(struct rq *rq)
 {
-	if (!sched_io_is_busy)
+	if (!sched_io_is_busy || unlikely(!rq))
 		return 0;
 
 	return atomic_read(&rq->nr_iowait);
 }
+EXPORT_SYMBOL_GPL(cpu_is_waiting_on_io);
 
 static int account_busy_for_cpu_time(struct rq *rq, struct task_struct *p,
 				     u64 irqtime, int event)
@@ -1578,11 +1584,21 @@ static inline u64 scale_exec_time(u64 delta, struct rq *rq, struct walt_task_str
 
 	delta = (delta * wrq->task_exec_scale) >> SCHED_CAPACITY_SHIFT;
 
-	if (wts->load_boost && wts->grp && wts->grp->skip_min)
+	if (wts && wts->load_boost && wts->grp && wts->grp->skip_min)
 		delta = (delta * (1024 + wts->boosted_task_load) >> 10);
 
 	return delta;
 }
+
+u64 get_scale_exec_time(u64 delta, int cpu, struct walt_task_struct *wts)
+{
+	if (unlikely((unsigned int)cpu >= nr_cpu_ids || !cpu_possible(cpu)))
+		return 0;
+
+	/* The K70 ABI includes wts, but MiGT receives CPU scaling only. */
+	return scale_exec_time(delta, cpu_rq(cpu), NULL);
+}
+EXPORT_SYMBOL_GPL(get_scale_exec_time);
 
 /* Convert busy time to frequency equivalent
  * Assumes load is scaled to 1024
@@ -2309,11 +2325,31 @@ static inline void run_walt_irq_work_rollover(u64 old_window_start, struct rq *r
 	}
 }
 
+/* K70 MiGT frame accounting flags, passed as the third hook argument. */
+#define MIGT_PKG_BUSY		BIT(0)
+#define MIGT_CPU_BUSY		BIT(1)
+#define MIGT_TASK_DEMAND	BIT(2)
+
+static mi_update_fravg_hooks mi_update_fravg_hook;
+
+void register_mi_update_fravg(mi_update_fravg_hooks hook)
+{
+	WRITE_ONCE(mi_update_fravg_hook, hook);
+}
+EXPORT_SYMBOL_GPL(register_mi_update_fravg);
+
+void unregister_mi_update_fravg(void)
+{
+	WRITE_ONCE(mi_update_fravg_hook, NULL);
+}
+EXPORT_SYMBOL_GPL(unregister_mi_update_fravg);
+
 /* Reflect task activity on its demand and cpu's busy time statistics */
 
 void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 						u64 wallclock, u64 irqtime)
 {
+	bool pkg_busy;
 	u64 old_window_start;
 	struct walt_rq *wrq = (struct walt_rq *) rq->android_vendor_data1;
 	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
@@ -2340,12 +2376,15 @@ void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 	if (event == PUT_PREV_TASK && READ_ONCE(p->__state))
 		wts->iowaited = p->in_iowait;
 
+	pkg_busy = account_pkg_busy_time(rq, p, event);
 	if (walt_compat_metis_pkg_enable()) {
-		int fstat = 0;
-		u64 delta;
+		mi_update_fravg_hooks fravg_hook;
+		u32 fstat = 0;
 
-		if (account_pkg_busy_time(rq, p, event)) {
-			fstat |= 1;
+		if (pkg_busy) {
+			u64 delta;
+
+			fstat |= MIGT_PKG_BUSY;
 			if (is_idle_task(p))
 				delta = irqtime;
 			else
@@ -2354,28 +2393,28 @@ void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 			walt_compat_metis_update_pkg_load(p, rq->cpu, fstat,
 							 wallclock, delta);
 		}
+
+		/* MiGT needs the previous mark_start to measure this interval. */
+		fravg_hook = READ_ONCE(mi_update_fravg_hook);
+		if (fravg_hook) {
+			if (account_busy_for_cpu_time(rq, p, irqtime, event))
+				fstat |= MIGT_CPU_BUSY;
+			if (account_busy_for_task_demand(rq, p, event))
+				fstat |= MIGT_TASK_DEMAND;
+			fravg_hook(p, rq, fstat, wallclock, irqtime, event);
+		}
 	}
+	walt_compat_metis_update_top_task(p, rq, pkg_busy, wallclock, wts->mark_start);
 
 	trace_sched_update_task_ravg(p, rq, event, wallclock, irqtime,
 				&wrq->grp_time, wrq, wts, atomic64_read(&walt_irq_work_lastq_ws));
 	trace_sched_update_task_ravg_mini(p, rq, event, wallclock, irqtime,
 				&wrq->grp_time, wrq, wts, atomic64_read(&walt_irq_work_lastq_ws));
-	{
-		bool flag;
-
-		if (wts->flags & WALT_TASK_BOOST_MVP)
-			flag = event != PICK_NEXT_TASK;
-		else
-			flag = event == PUT_PREV_TASK || event >= TASK_UPDATE;
-		walt_compat_metis_update_top_task(p, rq, flag, wallclock,
-						  wts->mark_start);
-	}
 
 done:
 	wts->mark_start = wallclock;
 
 	run_walt_irq_work_rollover(old_window_start, rq);
-	walt_compat_run_fravg_hook(p, rq, 0, wallclock, irqtime, event);
 }
 EXPORT_SYMBOL_GPL(walt_update_task_ravg);
 

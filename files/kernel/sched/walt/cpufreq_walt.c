@@ -262,12 +262,28 @@ static inline unsigned int get_adaptive_high_freq(struct waltgov_policy *wg_poli
 		   wg_policy->tunables->adaptive_high_freq_kernel));
 }
 
+static oem_freq_f oem_freq_hook;
+
+void register_oem_freq_hook(oem_freq_f hook)
+{
+	if (hook)
+		WRITE_ONCE(oem_freq_hook, hook);
+}
+EXPORT_SYMBOL_GPL(register_oem_freq_hook);
+
+void unregister_oem_freq_hook(void)
+{
+	WRITE_ONCE(oem_freq_hook, NULL);
+}
+EXPORT_SYMBOL_GPL(unregister_oem_freq_hook);
+
 static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 				  unsigned long util, unsigned long max,
 				  struct waltgov_cpu *wg_cpu, u64 time)
 {
 	struct cpufreq_policy *policy = wg_policy->policy;
 	unsigned int freq, raw_freq, final_freq;
+	oem_freq_f hook;
 	struct waltgov_cpu *wg_driv_cpu = &per_cpu(waltgov_cpu, wg_policy->driving_cpu);
 
 	raw_freq = walt_map_util_freq(util, wg_policy, max, wg_driv_cpu->cpu);
@@ -282,6 +298,19 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 			wg_driv_cpu->reasons = CPUFREQ_REASON_ADAPTIVE_HIGH;
 		}
 	}
+
+	/* MiGT may change the target or request an update at unchanged utilization. */
+	hook = READ_ONCE(oem_freq_hook);
+	if (hook) {
+		unsigned long next_freq = freq;
+
+		hook(NULL, util, policy->cpuinfo.max_freq, max, &next_freq, policy,
+		     &wg_policy->need_freq_update, get_adaptive_low_freq(wg_policy),
+		     get_adaptive_high_freq(wg_policy));
+		if (next_freq <= UINT_MAX)
+			freq = next_freq;
+	}
+
 	trace_waltgov_next_freq(policy->cpu, util, max, raw_freq, freq, policy->min, policy->max,
 				wg_policy->cached_raw_freq, wg_policy->need_freq_update,
 				wg_driv_cpu->cpu, wg_driv_cpu->reasons);
@@ -291,18 +320,6 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 		return 0;
 
 	wg_policy->need_freq_update = false;
-
-	{
-		unsigned long compat_freq = freq;
-
-		walt_compat_run_oem_freq_hook(util, policy->cpuinfo.max_freq,
-					     policy->max, &compat_freq, policy,
-					     &wg_policy->need_freq_update,
-					     get_adaptive_low_freq(wg_policy),
-					     get_adaptive_high_freq(wg_policy));
-		if (compat_freq <= UINT_MAX)
-			freq = compat_freq;
-	}
 
 	final_freq = cpufreq_driver_resolve_freq(policy, freq);
 

@@ -8,6 +8,7 @@ struct cpufreq_policy;
 struct rq;
 struct sched_entity;
 struct task_struct;
+struct walt_task_struct;
 
 typedef void (*mi_update_fravg_hooks)(
 	struct task_struct *p,
@@ -23,25 +24,21 @@ typedef void (*oem_freq_f)(
 	void *unused,
 	unsigned long util,
 	unsigned long max_freq,
-	unsigned int max,
+	unsigned long max,
 	unsigned long *next_freq,
 	struct cpufreq_policy *policy,
 	bool *need_freq_update,
 	unsigned int adaptive_low_freq,
 	unsigned int adaptive_high_freq);
 
-void walt_compat_run_fravg_hook(struct task_struct *p, struct rq *rq,
-				u32 fstat, u64 wallclock, u64 irqtime,
-				int event);
+bool is_new_task(struct task_struct *p);
+int cpu_is_waiting_on_io(struct rq *rq);
+u64 get_scale_exec_time(u64 delta, int cpu, struct walt_task_struct *wts);
+void register_mi_update_fravg(mi_update_fravg_hooks hook);
+void unregister_mi_update_fravg(void);
+void register_oem_freq_hook(oem_freq_f hook);
+void unregister_oem_freq_hook(void);
 void walt_compat_run_window_hook(int cpu);
-void walt_compat_run_oem_freq_hook(unsigned long util,
-				   unsigned long max_freq,
-				   unsigned int max,
-				   unsigned long *next_freq,
-				   struct cpufreq_policy *policy,
-				   bool *need_freq_update,
-				   unsigned int adaptive_low_freq,
-				   unsigned int adaptive_high_freq);
 
 void walt_compat_metis_enqueue_task_fair(struct rq *rq, struct task_struct *p);
 void walt_compat_metis_dequeue_task_fair(struct rq *rq, struct task_struct *p);
